@@ -1,0 +1,795 @@
+---
+title: "KiteConnect TypeScript type reference"
+description: "Every enum, parameter interface, and response interface exported by kiteconnect-ts — Exchange, OrderType, SessionData, Order, Quote, UserMargin, Margin, GTT Trigger, and more."
+---
+
+Every type exported from `kiteconnect-ts` is derived directly from the source — no types are invented or inferred. Import any type you need alongside the class:
+
+```typescript
+import {
+  KiteConnect,
+  Exchange,
+  Order,
+  Quote,
+  PlaceOrderParams,
+  // ... any exported type
+} from 'kiteconnect-ts';
+```
+
+---
+
+## Enums
+
+All enums are implemented as `const` objects with a matching type alias, so you get both runtime values and compile-time type checking.
+
+### Exchange
+
+```typescript
+const Exchange = {
+  NSE: 'NSE',
+  BSE: 'BSE',
+  NFO: 'NFO',
+  CDS: 'CDS',
+  BCD: 'BCD',
+  BFO: 'BFO',
+  MCX: 'MCX',
+} as const;
+type Exchange = keyof typeof Exchange;
+```
+
+| Value | Description |
+|---|---|
+| `NSE` | National Stock Exchange — equities |
+| `BSE` | Bombay Stock Exchange — equities |
+| `NFO` | NSE Futures & Options |
+| `CDS` | NSE Currency Derivatives |
+| `BCD` | BSE Currency Derivatives |
+| `BFO` | BSE Futures & Options |
+| `MCX` | Multi Commodity Exchange |
+
+---
+
+### TransactionType
+
+```typescript
+const TransactionType = { BUY: 'BUY', SELL: 'SELL' } as const;
+type TransactionType = keyof typeof TransactionType;
+```
+
+---
+
+### ProductType
+
+```typescript
+const ProductType = {
+  NRML: 'NRML',
+  MIS:  'MIS',
+  CNC:  'CNC',
+  CO:   'CO',
+  BO:   'BO',
+} as const;
+type ProductType = keyof typeof ProductType;
+```
+
+| Value | Description |
+|---|---|
+| `NRML` | Normal — overnight F&O positions |
+| `MIS` | Margin Intraday Square-off |
+| `CNC` | Cash and Carry — delivery equity |
+| `CO` | Cover Order |
+| `BO` | Bracket Order |
+
+---
+
+### OrderType
+
+```typescript
+const OrderType = {
+  LIMIT:  'LIMIT',
+  MARKET: 'MARKET',
+  SL:     'SL',
+  'SL-M': 'SL-M',
+} as const;
+type OrderType = keyof typeof OrderType;
+```
+
+---
+
+### Variety
+
+```typescript
+const Variety = {
+  amo:     'amo',
+  auction: 'auction',
+  bo:      'bo',
+  co:      'co',
+  iceberg: 'iceberg',
+  regular: 'regular',
+} as const;
+type Variety = keyof typeof Variety;
+```
+
+| Value | Description |
+|---|---|
+| `regular` | Standard order during market hours |
+| `amo` | After Market Order |
+| `co` | Cover Order |
+| `bo` | Bracket Order |
+| `iceberg` | Iceberg (disclosed quantity) order |
+| `auction` | Auction order |
+
+---
+
+### Validity
+
+```typescript
+const Validity = { DAY: 'DAY', IOC: 'IOC', TTL: 'TTL' } as const;
+type Validity = keyof typeof Validity;
+```
+
+| Value | Description |
+|---|---|
+| `DAY` | Valid for the current trading day |
+| `IOC` | Immediate or Cancel |
+| `TTL` | Valid for a specified number of minutes (`validity_ttl`) |
+
+---
+
+### TriggerType
+
+```typescript
+const TriggerType = {
+  'two-leg': 'two-leg',
+  single:    'single',
+} as const;
+type TriggerType = keyof typeof TriggerType;
+```
+
+| Value | Description |
+|---|---|
+| `single` | Single trigger price, one order |
+| `two-leg` | Two trigger prices (OCO — one cancels other) |
+
+---
+
+## Parameter interfaces
+
+### KiteConnectParams
+
+Constructor parameters for `KiteConnect`. See the [KiteConnectParams reference](/api-reference/kiteconnect-params) for full details.
+
+<ResponseField name="api_key" type="string" required>
+  API key issued by Zerodha.
+</ResponseField>
+<ResponseField name="access_token" type="string">
+  Pre-set access token. Default: `null`.
+</ResponseField>
+<ResponseField name="root" type="string">
+  API root URL. Default: `"https://api.kite.trade"`.
+</ResponseField>
+<ResponseField name="login_uri" type="string">
+  Login redirect URL. Default: `"https://kite.trade/connect/login"`.
+</ResponseField>
+<ResponseField name="debug" type="boolean">
+  Log requests and responses. Default: `false`.
+</ResponseField>
+<ResponseField name="timeout" type="number">
+  Request timeout in milliseconds. Default: `7000`.
+</ResponseField>
+
+---
+
+### PlaceOrderParams
+
+```typescript
+interface PlaceOrderParams {
+  exchange: Exchange;
+  tradingsymbol: string;
+  transaction_type: TransactionType;
+  quantity: number;
+  product: ProductType;
+  order_type: OrderType;
+  validity?: Validity;
+  price?: number;
+  disclosed_quantity?: number;
+  trigger_price?: number;
+  squareoff?: number;
+  stoploss?: number;
+  trailing_stoploss?: number;
+  validity_ttl?: number;
+  iceberg_legs?: number;
+  iceberg_quantity?: number;
+  auction_number?: number;
+  tag?: string;
+}
+```
+
+<ResponseField name="exchange" type="Exchange" required>
+  Exchange to route the order through.
+</ResponseField>
+<ResponseField name="tradingsymbol" type="string" required>
+  Trading symbol of the instrument (e.g., `RELIANCE`, `INFY`).
+</ResponseField>
+<ResponseField name="transaction_type" type="TransactionType" required>
+  `BUY` or `SELL`.
+</ResponseField>
+<ResponseField name="quantity" type="number" required>
+  Order quantity.
+</ResponseField>
+<ResponseField name="product" type="ProductType" required>
+  Margin product code.
+</ResponseField>
+<ResponseField name="order_type" type="OrderType" required>
+  Order type.
+</ResponseField>
+<ResponseField name="validity" type="Validity">
+  Order validity. Defaults to `DAY`.
+</ResponseField>
+<ResponseField name="price" type="number">
+  Limit price (required for `LIMIT` and `SL` orders).
+</ResponseField>
+<ResponseField name="trigger_price" type="number">
+  Stop trigger price (required for `SL`, `SL-M`, `CO` orders).
+</ResponseField>
+<ResponseField name="disclosed_quantity" type="number">
+  Quantity to show in the public order book (equities only).
+</ResponseField>
+<ResponseField name="squareoff" type="number">
+  Square-off target for bracket orders.
+</ResponseField>
+<ResponseField name="stoploss" type="number">
+  Stop-loss for bracket orders.
+</ResponseField>
+<ResponseField name="trailing_stoploss" type="number">
+  Trailing stop-loss for bracket orders.
+</ResponseField>
+<ResponseField name="validity_ttl" type="number">
+  Validity in minutes for `TTL` orders.
+</ResponseField>
+<ResponseField name="iceberg_legs" type="number">
+  Total legs for iceberg order variety.
+</ResponseField>
+<ResponseField name="iceberg_quantity" type="number">
+  Disclosed quantity per iceberg leg.
+</ResponseField>
+<ResponseField name="auction_number" type="number">
+  Auction identifier for `auction` variety.
+</ResponseField>
+<ResponseField name="tag" type="string">
+  Optional label (alphanumeric, max 20 chars).
+</ResponseField>
+
+---
+
+### ConvertPositionParams
+
+```typescript
+interface ConvertPositionParams {
+  exchange: Exchange;
+  tradingsymbol: string;
+  transaction_type: TransactionType;
+  position_type: 'overnight' | 'day';
+  quantity: string;
+  old_product: ProductType;
+  new_product: ProductType;
+}
+```
+
+<ResponseField name="exchange" type="Exchange" required>Exchange of the instrument.</ResponseField>
+<ResponseField name="tradingsymbol" type="string" required>Trading symbol.</ResponseField>
+<ResponseField name="transaction_type" type="TransactionType" required>`BUY` or `SELL`.</ResponseField>
+<ResponseField name="position_type" type="'overnight' | 'day'" required>Whether to convert the overnight or day position.</ResponseField>
+<ResponseField name="quantity" type="string" required>Quantity to convert.</ResponseField>
+<ResponseField name="old_product" type="ProductType" required>Current product code.</ResponseField>
+<ResponseField name="new_product" type="ProductType" required>Target product code.</ResponseField>
+
+---
+
+### GTTParams
+
+```typescript
+interface GTTParams {
+  trigger_type: TriggerType;
+  tradingsymbol: string;
+  exchange: Exchange;
+  trigger_values: number[];
+  last_price: number;
+  orders: {
+    transaction_type: TransactionType;
+    quantity: number;
+    product: ProductType;
+    order_type: OrderType;
+    price: number;
+  }[];
+}
+```
+
+<ResponseField name="trigger_type" type="TriggerType" required>`'single'` or `'two-leg'`.</ResponseField>
+<ResponseField name="tradingsymbol" type="string" required>Trading symbol.</ResponseField>
+<ResponseField name="exchange" type="Exchange" required>Exchange.</ResponseField>
+<ResponseField name="trigger_values" type="number[]" required>One value for `single`, two values for `two-leg`.</ResponseField>
+<ResponseField name="last_price" type="number" required>Current last traded price used as the reference.</ResponseField>
+<ResponseField name="orders" type="object[]" required>
+  <Expandable title="order fields">
+    <ResponseField name="transaction_type" type="TransactionType" required>`BUY` or `SELL`.</ResponseField>
+    <ResponseField name="quantity" type="number" required>Order quantity.</ResponseField>
+    <ResponseField name="product" type="ProductType" required>Product code.</ResponseField>
+    <ResponseField name="order_type" type="OrderType" required>Order type.</ResponseField>
+    <ResponseField name="price" type="number" required>Limit price.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+### MarginOrder
+
+An order object used as input to `orderMargins()` and `orderBasketMargins()`.
+
+<ResponseField name="exchange" type="Exchange" required>Exchange.</ResponseField>
+<ResponseField name="tradingsymbol" type="string" required>Trading symbol.</ResponseField>
+<ResponseField name="transaction_type" type="TransactionType" required>`BUY` or `SELL`.</ResponseField>
+<ResponseField name="variety" type="Variety" required>Order variety.</ResponseField>
+<ResponseField name="product" type="ProductType" required>Product code.</ResponseField>
+<ResponseField name="order_type" type="OrderType" required>Order type.</ResponseField>
+<ResponseField name="quantity" type="number" required>Order quantity.</ResponseField>
+<ResponseField name="price" type="number">Limit price (optional).</ResponseField>
+<ResponseField name="trigger_price" type="number">Trigger price (optional).</ResponseField>
+
+---
+
+## Response interfaces
+
+### SessionData
+
+Returned by `generateSession()` and `renewAccessToken()`.
+
+<ResponseField name="user_id" type="string">Permanent user ID registered with the broker and exchanges.</ResponseField>
+<ResponseField name="user_name" type="string">User's real name.</ResponseField>
+<ResponseField name="user_shortname" type="string">Abbreviated version of the user's name.</ResponseField>
+<ResponseField name="email" type="string">User's registered email.</ResponseField>
+<ResponseField name="user_type" type="string">Role at the broker — `individual` for all retail users.</ResponseField>
+<ResponseField name="broker" type="string">Broker identifier.</ResponseField>
+<ResponseField name="exchanges" type="string[]">Exchanges enabled on the account.</ResponseField>
+<ResponseField name="products" type="string[]">Margin product types enabled for the user.</ResponseField>
+<ResponseField name="order_types" type="string[]">Order types enabled for the user.</ResponseField>
+<ResponseField name="api_key" type="string">API key for which authentication was performed.</ResponseField>
+<ResponseField name="access_token" type="string">The authentication token for all subsequent requests. Expires at 6 AM the next day.</ResponseField>
+<ResponseField name="public_token" type="string">Token for public session validation.</ResponseField>
+<ResponseField name="refresh_token" type="string">Long-standing token for renewing access (available to approved platforms).</ResponseField>
+<ResponseField name="login_time" type="string">User's last login timestamp.</ResponseField>
+<ResponseField name="meta" type="object">
+  <Expandable title="meta fields">
+    <ResponseField name="demat_consent" type="string">Demat consent status: `empty`, `consent`, or `physical`.</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="avatar_url" type="string">Full URL to the user's PNG avatar, if set.</ResponseField>
+
+---
+
+### Order
+
+Returned by `getOrders()`, `getOrderHistory()`, and as postback data.
+
+<ResponseField name="order_id" type="string">Unique order ID.</ResponseField>
+<ResponseField name="parent_order_id" type="string | null">Parent order ID for multi-leg orders (CO).</ResponseField>
+<ResponseField name="exchange_order_id" type="string | null">Exchange-assigned order ID. `null` if the order never reached the exchange.</ResponseField>
+<ResponseField name="placed_by" type="string">User ID of the order placer.</ResponseField>
+<ResponseField name="variety" type="string">Order variety (regular, amo, co, etc.).</ResponseField>
+<ResponseField name="status" type="string">Current status: `COMPLETE`, `REJECTED`, `CANCELLED`, `OPEN`, or others.</ResponseField>
+<ResponseField name="tradingsymbol" type="string">Trading symbol of the instrument.</ResponseField>
+<ResponseField name="exchange" type="string">Exchange.</ResponseField>
+<ResponseField name="instrument_token" type="number">Numeric instrument identifier.</ResponseField>
+<ResponseField name="transaction_type" type="string">`BUY` or `SELL`.</ResponseField>
+<ResponseField name="order_type" type="string">Order type.</ResponseField>
+<ResponseField name="product" type="string">Margin product code.</ResponseField>
+<ResponseField name="validity" type="string">Order validity.</ResponseField>
+<ResponseField name="price" type="number">Limit price at order placement.</ResponseField>
+<ResponseField name="quantity" type="number">Total quantity ordered.</ResponseField>
+<ResponseField name="trigger_price" type="number">Stop trigger price.</ResponseField>
+<ResponseField name="average_price" type="number">Average fill price (complete orders only).</ResponseField>
+<ResponseField name="pending_quantity" type="number">Remaining unfilled quantity.</ResponseField>
+<ResponseField name="filled_quantity" type="number">Quantity already filled.</ResponseField>
+<ResponseField name="disclosed_quantity" type="number">Disclosed quantity in the public order book.</ResponseField>
+<ResponseField name="order_timestamp" type="Date">When the order was registered by the API.</ResponseField>
+<ResponseField name="exchange_timestamp" type="Date | null">When the order was registered by the exchange.</ResponseField>
+<ResponseField name="exchange_update_timestamp" type="string | null">When the order state last changed at the exchange.</ResponseField>
+<ResponseField name="status_message" type="string | null">Human-readable status description.</ResponseField>
+<ResponseField name="status_message_raw" type="string | null">Raw OMS status message for failed orders.</ResponseField>
+<ResponseField name="cancelled_quantity" type="number">Quantity that was cancelled.</ResponseField>
+<ResponseField name="meta" type="object | string">Arbitrary metadata attached by the system.</ResponseField>
+<ResponseField name="tag" type="string | null">Optional order tag.</ResponseField>
+<ResponseField name="guid" type="string">Deduplication request ID.</ResponseField>
+<ResponseField name="market_protection" type="number">Market protection flag: `0` or `1`.</ResponseField>
+
+---
+
+### Trade
+
+Returned by `getTrades()` and `getOrderTrades()`.
+
+<ResponseField name="trade_id" type="string">Exchange-assigned trade ID.</ResponseField>
+<ResponseField name="order_id" type="string">Associated order ID.</ResponseField>
+<ResponseField name="exchange_order_id" type="string | null">Exchange-assigned order ID.</ResponseField>
+<ResponseField name="tradingsymbol" type="string">Trading symbol.</ResponseField>
+<ResponseField name="exchange" type="string">Exchange.</ResponseField>
+<ResponseField name="instrument_token" type="number">Numeric instrument identifier.</ResponseField>
+<ResponseField name="transaction_type" type="string">`BUY` or `SELL`.</ResponseField>
+<ResponseField name="product" type="string">Margin product code.</ResponseField>
+<ResponseField name="average_price" type="number">Price at which the quantity was filled.</ResponseField>
+<ResponseField name="filled" type="number">Filled quantity for this trade.</ResponseField>
+<ResponseField name="quantity" type="number">Total order quantity.</ResponseField>
+<ResponseField name="fill_timestamp" type="Date">When the trade was filled at the exchange.</ResponseField>
+<ResponseField name="order_timestamp" type="Date">When the order was placed.</ResponseField>
+<ResponseField name="exchange_timestamp" type="Date">When the order was registered at the exchange.</ResponseField>
+
+---
+
+### Position
+
+Returned inside `getPositions()`.
+
+<ResponseField name="tradingsymbol" type="string">Trading symbol.</ResponseField>
+<ResponseField name="exchange" type="string">Exchange.</ResponseField>
+<ResponseField name="instrument_token" type="number">Numeric instrument identifier.</ResponseField>
+<ResponseField name="product" type="string">Product code applied to the position.</ResponseField>
+<ResponseField name="quantity" type="number">Net quantity held.</ResponseField>
+<ResponseField name="overnight_quantity" type="number">Quantity carried forward from the previous day.</ResponseField>
+<ResponseField name="multiplier" type="number">Lot size multiplier for P&L calculation.</ResponseField>
+<ResponseField name="average_price" type="number">Average acquisition price.</ResponseField>
+<ResponseField name="close_price" type="number">Previous day's closing price.</ResponseField>
+<ResponseField name="last_price" type="number">Current market price.</ResponseField>
+<ResponseField name="value" type="number">Net value of the position.</ResponseField>
+<ResponseField name="pnl" type="number">Net profit and loss.</ResponseField>
+<ResponseField name="m2m" type="number">Mark-to-market returns.</ResponseField>
+<ResponseField name="unrealised" type="number">Unrealised intraday returns.</ResponseField>
+<ResponseField name="realised" type="number">Realised intraday returns.</ResponseField>
+<ResponseField name="buy_quantity" type="number">Quantity bought.</ResponseField>
+<ResponseField name="buy_price" type="number">Average buy price.</ResponseField>
+<ResponseField name="buy_value" type="number">Net value of buys.</ResponseField>
+<ResponseField name="buy_m2m" type="number">M2M on bought quantity.</ResponseField>
+<ResponseField name="day_buy_quantity" type="number">Quantity bought today.</ResponseField>
+<ResponseField name="day_buy_price" type="number">Average buy price today.</ResponseField>
+<ResponseField name="day_buy_value" type="number">Value of today's buys.</ResponseField>
+<ResponseField name="sell_quantity" type="number">Quantity sold.</ResponseField>
+<ResponseField name="sell_price" type="number">Average sell price.</ResponseField>
+<ResponseField name="sell_value" type="number">Net value of sells.</ResponseField>
+<ResponseField name="sell_m2m" type="number">M2M on sold quantity.</ResponseField>
+<ResponseField name="day_sell_quantity" type="number">Quantity sold today.</ResponseField>
+<ResponseField name="day_sell_price" type="number">Average sell price today.</ResponseField>
+<ResponseField name="day_sell_value" type="number">Value of today's sells.</ResponseField>
+
+---
+
+### PortfolioHolding
+
+Returned by `getHoldings()`.
+
+<ResponseField name="tradingsymbol" type="string">Trading symbol.</ResponseField>
+<ResponseField name="exchange" type="string">Exchange.</ResponseField>
+<ResponseField name="instrument_token" type="number">Numeric instrument identifier.</ResponseField>
+<ResponseField name="isin" type="string">Standard ISIN for stocks listed on multiple exchanges.</ResponseField>
+<ResponseField name="product" type="string">Margin product applied to the holding.</ResponseField>
+<ResponseField name="price" type="number">Purchase price.</ResponseField>
+<ResponseField name="quantity" type="number">Net quantity (T+1 + realised).</ResponseField>
+<ResponseField name="used_quantity" type="number">Quantity sold from the net holding.</ResponseField>
+<ResponseField name="t1_quantity" type="number">Quantity on T+1 (post-execution, pre-delivery).</ResponseField>
+<ResponseField name="realised_quantity" type="number">Quantity delivered to DEMAT.</ResponseField>
+<ResponseField name="authorised_quantity" type="number">Quantity authorised at the depository for sale.</ResponseField>
+<ResponseField name="authorised_date" type="string">Date from which the authorised quantity can be sold.</ResponseField>
+<ResponseField name="opening_quantity" type="number">Quantity carried forward overnight.</ResponseField>
+<ResponseField name="collateral_quantity" type="number">Quantity pledged as collateral.</ResponseField>
+<ResponseField name="collateral_type" type="string">Type of collateral.</ResponseField>
+<ResponseField name="discrepancy" type="boolean">`true` if the holding has a price discrepancy.</ResponseField>
+<ResponseField name="average_price" type="number">Average acquisition price.</ResponseField>
+<ResponseField name="last_price" type="number">Current market price.</ResponseField>
+<ResponseField name="close_price" type="number">Previous day's closing price.</ResponseField>
+<ResponseField name="pnl" type="number">Net profit and loss.</ResponseField>
+<ResponseField name="day_change" type="number">Absolute day change.</ResponseField>
+<ResponseField name="day_change_percentage" type="number">Percentage day change.</ResponseField>
+
+---
+
+### Instrument
+
+Returned by `getInstruments()`.
+
+<ResponseField name="instrument_token" type="string">Numeric token for WebSocket subscriptions.</ResponseField>
+<ResponseField name="exchange_token" type="string">Exchange-issued token.</ResponseField>
+<ResponseField name="tradingsymbol" type="string">Trading symbol.</ResponseField>
+<ResponseField name="name" type="string">Company name (equity instruments).</ResponseField>
+<ResponseField name="last_price" type="number">Last traded price.</ResponseField>
+<ResponseField name="expiry" type="Date">Expiry date (derivatives only).</ResponseField>
+<ResponseField name="strike" type="number">Strike price (options only).</ResponseField>
+<ResponseField name="tick_size" type="number">Minimum price movement.</ResponseField>
+<ResponseField name="lot_size" type="number">Quantity per lot.</ResponseField>
+<ResponseField name="instrument_type" type="'EQ' | 'FUT' | 'CE' | 'PE'">Instrument type.</ResponseField>
+<ResponseField name="segment" type="string">Market segment.</ResponseField>
+<ResponseField name="exchange" type="Exchange">Exchange.</ResponseField>
+
+---
+
+### Quote
+
+Returned by `getQuote()` as values in a `Record<string, Quote>`.
+
+<ResponseField name="instrument_token" type="number">Numeric instrument identifier.</ResponseField>
+<ResponseField name="timestamp" type="string">Exchange timestamp of the quote packet.</ResponseField>
+<ResponseField name="last_trade_time" type="string | null">Last trade timestamp.</ResponseField>
+<ResponseField name="last_price" type="number">Last traded price.</ResponseField>
+<ResponseField name="volume" type="number">Total volume traded today.</ResponseField>
+<ResponseField name="average_price" type="number">Volume-weighted average price.</ResponseField>
+<ResponseField name="buy_quantity" type="number">Total pending buy quantity.</ResponseField>
+<ResponseField name="sell_quantity" type="number">Total pending sell quantity.</ResponseField>
+<ResponseField name="last_quantity" type="number">Last traded quantity.</ResponseField>
+<ResponseField name="open_interest" type="number">Outstanding contracts (F&O only).</ResponseField>
+<ResponseField name="net_change" type="number">Absolute change from previous close.</ResponseField>
+<ResponseField name="lower_circuit_limit" type="number">Current lower circuit limit.</ResponseField>
+<ResponseField name="upper_circuit_limit" type="number">Current upper circuit limit.</ResponseField>
+<ResponseField name="oi" type="number">Open interest.</ResponseField>
+<ResponseField name="oi_day_high" type="number">Highest OI recorded today.</ResponseField>
+<ResponseField name="oi_day_low" type="number">Lowest OI recorded today.</ResponseField>
+<ResponseField name="ohlc" type="object">
+  <Expandable title="ohlc fields">
+    <ResponseField name="open" type="number">Opening price.</ResponseField>
+    <ResponseField name="high" type="number">Day's high.</ResponseField>
+    <ResponseField name="low" type="number">Day's low.</ResponseField>
+    <ResponseField name="close" type="number">Previous day's closing price.</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="depth" type="object">
+  5-level market depth.
+  <Expandable title="depth fields">
+    <ResponseField name="buy" type="object[]">
+      Five bid levels, each with `price`, `orders`, and `quantity`.
+    </ResponseField>
+    <ResponseField name="sell" type="object[]">
+      Five ask levels, each with `price`, `orders`, and `quantity`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+### UserMargin
+
+Returned by `getMargins()`.
+
+<ResponseField name="enabled" type="boolean">Whether this segment is enabled for the user.</ResponseField>
+<ResponseField name="net" type="number">Net cash balance available for trading.</ResponseField>
+<ResponseField name="available" type="object">
+  <Expandable title="available fields">
+    <ResponseField name="adhoc_margin" type="number">Additional margin provided by the broker.</ResponseField>
+    <ResponseField name="cash" type="number">Raw cash balance including intraday payin.</ResponseField>
+    <ResponseField name="opening_balance" type="number">Balance at day open.</ResponseField>
+    <ResponseField name="live_balance" type="number">Current available balance.</ResponseField>
+    <ResponseField name="collateral" type="number">Margin from pledged stocks.</ResponseField>
+    <ResponseField name="intraday_payin" type="number">Amount deposited during the day.</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="utilised" type="object">
+  <Expandable title="utilised fields">
+    <ResponseField name="debits" type="number">Sum of all utilised margins.</ResponseField>
+    <ResponseField name="exposure" type="number">Exposure margin for open F&O positions.</ResponseField>
+    <ResponseField name="m2m_realised" type="number">Booked intraday P&L.</ResponseField>
+    <ResponseField name="m2m_unrealised" type="number">Open intraday P&L.</ResponseField>
+    <ResponseField name="option_premium" type="number">Value of option premium received by shorting.</ResponseField>
+    <ResponseField name="payout" type="number">Funds withdrawn to bank today.</ResponseField>
+    <ResponseField name="span" type="number">SPAN margin for open F&O positions.</ResponseField>
+    <ResponseField name="holding_sales" type="number">Value of holdings sold today.</ResponseField>
+    <ResponseField name="turnover" type="number">Utilised portion of maximum turnover limit.</ResponseField>
+    <ResponseField name="liquid_collateral" type="number">Margin against pledged liquid ETFs/MFs.</ResponseField>
+    <ResponseField name="stock_collateral" type="number">Margin against pledged stocks/ETFs.</ResponseField>
+    <ResponseField name="delivery" type="number">Margin blocked on selling from DEMAT holdings.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+### UserProfile
+
+Returned by `getProfile()`.
+
+<ResponseField name="user_id" type="string">Permanent user ID.</ResponseField>
+<ResponseField name="user_name" type="string">Real name.</ResponseField>
+<ResponseField name="user_shortname" type="string">Short name.</ResponseField>
+<ResponseField name="email" type="string">Email.</ResponseField>
+<ResponseField name="user_type" type="string">Role — `individual` for retail users.</ResponseField>
+<ResponseField name="broker" type="string">Broker identifier.</ResponseField>
+<ResponseField name="exchanges" type="string[]">Enabled exchanges.</ResponseField>
+<ResponseField name="products" type="string[]">Enabled product types.</ResponseField>
+<ResponseField name="order_types" type="string[]">Enabled order types.</ResponseField>
+<ResponseField name="meta" type="object">
+  <Expandable title="meta fields">
+    <ResponseField name="demat_consent" type="string">`empty`, `consent`, or `physical`.</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="avatar_url" type="string | null">PNG avatar URL.</ResponseField>
+
+---
+
+### Margin
+
+Full margin response from `orderMargins()` and `orderBasketMargins()`. Extends `CompactMargin`.
+
+<ResponseField name="type" type="string">`equity` or `commodity`.</ResponseField>
+<ResponseField name="tradingsymbol" type="string">Trading symbol.</ResponseField>
+<ResponseField name="exchange" type="string">Exchange.</ResponseField>
+<ResponseField name="total" type="number">Total margin blocked.</ResponseField>
+<ResponseField name="span" type="number">SPAN margin.</ResponseField>
+<ResponseField name="exposure" type="number">Exposure margin.</ResponseField>
+<ResponseField name="option_premium" type="number">Option premium.</ResponseField>
+<ResponseField name="additional" type="number">Additional margin.</ResponseField>
+<ResponseField name="bo" type="number">Bracket order margin.</ResponseField>
+<ResponseField name="cash" type="number">Cash credit.</ResponseField>
+<ResponseField name="var" type="number">VAR margin.</ResponseField>
+<ResponseField name="leverage" type="number">Leverage allowed for the trade.</ResponseField>
+<ResponseField name="pnl" type="object">
+  <Expandable title="pnl fields">
+    <ResponseField name="realised" type="number">Realised P&L.</ResponseField>
+    <ResponseField name="unrealised" type="number">Unrealised P&L.</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="charges" type="object">
+  <Expandable title="charges fields">
+    <ResponseField name="total" type="number">Total charges.</ResponseField>
+    <ResponseField name="transaction_tax" type="number">STT/CTT.</ResponseField>
+    <ResponseField name="transaction_tax_type" type="string">Tax type description.</ResponseField>
+    <ResponseField name="exchange_turnover_charge" type="number">Exchange turnover charge.</ResponseField>
+    <ResponseField name="sebi_turnover_charge" type="number">SEBI turnover charge.</ResponseField>
+    <ResponseField name="brokerage" type="number">Brokerage charge.</ResponseField>
+    <ResponseField name="stamp_duty" type="number">Stamp duty.</ResponseField>
+    <ResponseField name="gst" type="object">
+      <Expandable title="gst fields">
+        <ResponseField name="igst" type="number">Integrated GST.</ResponseField>
+        <ResponseField name="cgst" type="number">Central GST.</ResponseField>
+        <ResponseField name="sgst" type="number">State GST.</ResponseField>
+        <ResponseField name="total" type="number">Total GST.</ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+### CompactMargin
+
+Compact margin response returned when you pass `'compact'` to `orderMargins()`.
+
+<ResponseField name="type" type="string">`equity` or `commodity`.</ResponseField>
+<ResponseField name="tradingsymbol" type="string">Trading symbol.</ResponseField>
+<ResponseField name="exchange" type="string">Exchange.</ResponseField>
+<ResponseField name="total" type="number">Total margin blocked.</ResponseField>
+
+---
+
+### MFOrder
+
+Returned by `getMFOrders()`.
+
+<ResponseField name="order_id" type="string">Unique order ID.</ResponseField>
+<ResponseField name="exchange_order_id" type="string | null">Exchange-assigned order ID.</ResponseField>
+<ResponseField name="tradingsymbol" type="string">ISIN of the fund.</ResponseField>
+<ResponseField name="status" type="string | null">Current status (COMPLETE, REJECTED, CANCELLED, OPEN).</ResponseField>
+<ResponseField name="status_message" type="string | null">Human-readable status description.</ResponseField>
+<ResponseField name="folio" type="string | null">AMC folio number for completed buy orders.</ResponseField>
+<ResponseField name="fund" type="string">Fund name.</ResponseField>
+<ResponseField name="order_timestamp" type="Date">API registration timestamp.</ResponseField>
+<ResponseField name="exchange_timestamp" type="Date">Exchange registration timestamp.</ResponseField>
+<ResponseField name="settlement_id" type="string">Exchange settlement ID.</ResponseField>
+<ResponseField name="transaction_type" type="string">`BUY` or `SELL`.</ResponseField>
+<ResponseField name="amount" type="number">Amount invested.</ResponseField>
+<ResponseField name="variety" type="string">Order variety (`regular`, `sip`).</ResponseField>
+<ResponseField name="purchase_type" type="string | null">`FRESH` or `ADDITIONAL` (null for SELL).</ResponseField>
+<ResponseField name="quantity" type="number">Units allotted or sold.</ResponseField>
+<ResponseField name="price" type="number">Buy or sell price.</ResponseField>
+<ResponseField name="last_price" type="number">Latest NAV.</ResponseField>
+<ResponseField name="average_price" type="number">Allotted or sold NAV.</ResponseField>
+<ResponseField name="placed_by" type="string">User ID of the placer.</ResponseField>
+<ResponseField name="last_price_date" type="string">Date of latest NAV.</ResponseField>
+<ResponseField name="tag" type="any">Optional order tag.</ResponseField>
+
+---
+
+### MFSIP
+
+Returned by `getMFSIPS()`.
+
+<ResponseField name="sip_id" type="string">Unique SIP ID.</ResponseField>
+<ResponseField name="tradingsymbol" type="string">ISIN of the fund.</ResponseField>
+<ResponseField name="fund" type="string">Fund name.</ResponseField>
+<ResponseField name="dividend_type" type="string">`growth` or `payout`.</ResponseField>
+<ResponseField name="transaction_type" type="string">`BUY` or `SELL`.</ResponseField>
+<ResponseField name="status" type="string">`ACTIVE`, `PAUSED`, or `CANCELLED`.</ResponseField>
+<ResponseField name="created" type="Date">When the SIP was registered.</ResponseField>
+<ResponseField name="frequency" type="string">`monthly`, `weekly`, or `quarterly`.</ResponseField>
+<ResponseField name="next_instalment" type="string">Upcoming instalment date.</ResponseField>
+<ResponseField name="instalment_amount" type="number">Amount per instalment.</ResponseField>
+<ResponseField name="instalments" type="number">Total instalments (-1 for indefinite).</ResponseField>
+<ResponseField name="last_instalment" type="Date">Date of the last triggered instalment.</ResponseField>
+<ResponseField name="pending_instalments" type="number">Remaining instalments (-1 for indefinite).</ResponseField>
+<ResponseField name="instalment_day" type="number">Day of month for monthly SIPs (0 otherwise).</ResponseField>
+<ResponseField name="completed_instalments" type="number">Number of completed instalments.</ResponseField>
+<ResponseField name="tag" type="string">Optional tag.</ResponseField>
+
+---
+
+### MFHolding
+
+Returned by `getMFHoldings()`.
+
+<ResponseField name="folio" type="string | null">AMC folio number.</ResponseField>
+<ResponseField name="average_price" type="number">Average NAV at purchase.</ResponseField>
+<ResponseField name="last_price" type="number">Latest NAV.</ResponseField>
+<ResponseField name="last_price_date" type="string">Date of latest NAV.</ResponseField>
+<ResponseField name="pledged_quantity" type="number">Pledged quantity.</ResponseField>
+<ResponseField name="fund" type="string">Fund name.</ResponseField>
+<ResponseField name="tradingsymbol" type="string">ISIN.</ResponseField>
+<ResponseField name="pnl" type="number">Net returns on the holding.</ResponseField>
+<ResponseField name="quantity" type="number">Available quantity.</ResponseField>
+
+---
+
+### MFInstrument
+
+Returned by `getMFInstruments()`.
+
+<ResponseField name="tradingsymbol" type="string">ISIN of the fund.</ResponseField>
+<ResponseField name="amc" type="string">AMC code as per the exchange.</ResponseField>
+<ResponseField name="name" type="string">Fund name.</ResponseField>
+<ResponseField name="purchase_allowed" type="boolean">Whether purchases are allowed.</ResponseField>
+<ResponseField name="redemption_allowed" type="boolean">Whether redemptions are allowed.</ResponseField>
+<ResponseField name="minimum_purchase_amount" type="number">Minimum first-purchase amount.</ResponseField>
+<ResponseField name="purchase_amount_multiplier" type="number">Buy amount must be a multiple of this.</ResponseField>
+<ResponseField name="minimum_additional_purchase_amount" type="number">Minimum additional purchase amount.</ResponseField>
+<ResponseField name="minimum_redemption_quantity" type="number">Minimum sell quantity.</ResponseField>
+<ResponseField name="redemption_quantity_multiplier" type="number">Sell quantity multiple.</ResponseField>
+<ResponseField name="dividend_type" type="string">`growth` or `payout`.</ResponseField>
+<ResponseField name="scheme_type" type="string">`equity`, `debt`, or `elss`.</ResponseField>
+<ResponseField name="plan" type="string">`direct` or `regular`.</ResponseField>
+<ResponseField name="settlement_type" type="string">Settlement type (e.g., `T1`, `T2`).</ResponseField>
+<ResponseField name="last_price" type="number">Latest NAV.</ResponseField>
+<ResponseField name="last_price_date" type="Date">Date of latest NAV.</ResponseField>
+
+---
+
+### Trigger
+
+Returned by `getGTT()` and inside the array from `getGTTs()`.
+
+<ResponseField name="id" type="number">GTT trigger ID.</ResponseField>
+<ResponseField name="user_id" type="string">User ID of the trigger owner.</ResponseField>
+<ResponseField name="type" type="string">Trigger type (`single` or `two-leg`).</ResponseField>
+<ResponseField name="created_at" type="string">Creation timestamp.</ResponseField>
+<ResponseField name="updated_at" type="string">Last update timestamp.</ResponseField>
+<ResponseField name="expires_at" type="string">Expiry timestamp.</ResponseField>
+<ResponseField name="status" type="string">Status: `active`, `triggered`, `disabled`, `expired`, `cancelled`, `rejected`, or `deleted`.</ResponseField>
+<ResponseField name="condition" type="object">
+  <Expandable title="condition fields">
+    <ResponseField name="exchange" type="string">Exchange.</ResponseField>
+    <ResponseField name="tradingsymbol" type="string">Trading symbol.</ResponseField>
+    <ResponseField name="last_price" type="number">Reference price at creation.</ResponseField>
+    <ResponseField name="trigger_values" type="number[]">Trigger price(s).</ResponseField>
+    <ResponseField name="instrument_token" type="number">Instrument token.</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="orders" type="object[]">
+  Array of GTT order legs.
+  <Expandable title="order fields">
+    <ResponseField name="exchange" type="string">Exchange.</ResponseField>
+    <ResponseField name="tradingsymbol" type="string">Trading symbol.</ResponseField>
+    <ResponseField name="product" type="string">Product code.</ResponseField>
+    <ResponseField name="order_type" type="string">Order type.</ResponseField>
+    <ResponseField name="transaction_type" type="string">`BUY` or `SELL`.</ResponseField>
+    <ResponseField name="quantity" type="number">Order quantity.</ResponseField>
+    <ResponseField name="price" type="number">Limit price.</ResponseField>
+    <ResponseField name="result" type="object | null">
+      Execution result when triggered.
+      <Expandable title="result fields">
+        <ResponseField name="order_result" type="object">Contains `status`, `order_id`, and `rejection_reason`.</ResponseField>
+        <ResponseField name="triggered_at" type="number">Trigger price.</ResponseField>
+        <ResponseField name="timestamp" type="string">Trigger timestamp.</ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="meta" type="any">Arbitrary metadata.</ResponseField>

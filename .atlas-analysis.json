@@ -1,0 +1,121 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "kiteconnect-ts",
+  "projectDescription": "A TypeScript SDK for the Zerodha Kite Connect trading APIs, providing fully-typed wrappers for HTTP and WebSocket market data streams.",
+  "theme": "luma",
+  "primaryColor": "#387ED1",
+  "lightColor": "#EBF2FC",
+  "darkColor": "#1A3A5C",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "authentication"
+            ]
+          },
+          {
+            "group": "KiteConnect",
+            "pages": [
+              "kiteconnect/overview",
+              "kiteconnect/orders",
+              "kiteconnect/portfolio",
+              "kiteconnect/market-data",
+              "kiteconnect/mutual-funds",
+              "kiteconnect/gtt"
+            ]
+          },
+          {
+            "group": "KiteTicker",
+            "pages": [
+              "kiteticker/overview",
+              "kiteticker/subscribing",
+              "kiteticker/events"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/enums-and-constants",
+              "guides/error-handling",
+              "guides/browser-support",
+              "guides/migrating-from-kiteconnectjs"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "KiteConnect",
+            "pages": [
+              "api-reference/kiteconnect-class",
+              "api-reference/kiteconnect-params"
+            ]
+          },
+          {
+            "group": "KiteTicker",
+            "pages": [
+              "api-reference/kiteticker-class",
+              "api-reference/kiteticker-params"
+            ]
+          },
+          {
+            "group": "Types",
+            "pages": [
+              "api-reference/types-connect",
+              "api-reference/types-ticker"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Fully-typed KiteConnect HTTP API client with complete TypeScript definitions",
+    "KiteTicker WebSocket client for real-time market data streaming",
+    "Auto-reconnect with exponential backoff for WebSocket connections",
+    "Typed interfaces for all API responses: Orders, Trades, Positions, Holdings, Quotes, and more",
+    "Const enum objects usable as string literals or typed constants",
+    "Drop-in replacement for the official kiteconnectjs library with added type safety",
+    "Support for Mutual Funds (MF orders, SIPs, holdings) and GTT (Good-Till-Triggered) orders",
+    "Postback/webhook validation via checksum verification"
+  ],
+  "publicApiSurface": [
+    "KiteConnect class",
+    "KiteTicker class",
+    "KiteConnectParams interface",
+    "KiteTickerParams interface",
+    "Exchange const enum",
+    "TransactionType const enum",
+    "ProductType const enum",
+    "OrderType const enum",
+    "Variety const enum",
+    "Validity const enum",
+    "TriggerType const enum",
+    "SessionData interface",
+    "Order interface",
+    "Trade interface",
+    "Position interface",
+    "PortfolioHolding interface",
+    "Instrument interface",
+    "Quote interface",
+    "Margin / CompactMargin interfaces",
+    "MarginOrder interface",
+    "PlaceOrderParams interface",
+    "ConvertPositionParams interface",
+    "GTTParams interface",
+    "Trigger interface",
+    "MFOrder / MFSIP / MFHolding / MFInstrument interfaces",
+    "UserProfile / UserMargin / SessionData interfaces",
+    "Tick / TickLtp / TickQuote / TickFull / TickIndexQuote / TickIndexFull types",
+    "TickerEvent / TickerEvents types",
+    "OrderUpdatePostback interface"
+  ]
+}

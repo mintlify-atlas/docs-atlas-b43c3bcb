@@ -1,0 +1,349 @@
+---
+title: "Place, modify, and cancel orders with KiteConnect"
+description: "Use KiteConnect to place equity and derivatives orders, modify or cancel them, retrieve order history and trades, and calculate margin requirements."
+---
+
+KiteConnect exposes a complete order management surface: you can place every order variety (regular, AMO, CO, BO, iceberg, and auction), modify open orders, cancel or exit them, and pull the full audit trail of executions. Two margin calculation methods let you pre-check buying power before committing a trade.
+
+## placeOrder
+
+Place a new order for an equity or derivative instrument.
+
+```typescript
+const { order_id } = await kc.placeOrder('regular', {
+  exchange: 'NSE',
+  tradingsymbol: 'INFY',
+  transaction_type: 'BUY',
+  quantity: 1,
+  product: 'CNC',
+  order_type: 'MARKET',
+});
+console.log('Placed order:', order_id);
+```
+
+**Signature:** `placeOrder(variety: Variety, params: PlaceOrderParams): Promise<{ order_id: string }>`
+
+<ParamField body="variety" type="string" required>
+  Order variety. One of `regular`, `amo`, `bo`, `co`, `iceberg`, `auction`.
+</ParamField>
+
+<ParamField body="exchange" type="string" required>
+  Exchange where the instrument is listed. One of `NSE`, `BSE`, `NFO`, `BFO`, `CDS`, `BCD`, `MCX`.
+</ParamField>
+
+<ParamField body="tradingsymbol" type="string" required>
+  Exchange trading symbol of the instrument (e.g., `RELIANCE`, `INFY`).
+</ParamField>
+
+<ParamField body="transaction_type" type="string" required>
+  `BUY` or `SELL`.
+</ParamField>
+
+<ParamField body="quantity" type="number" required>
+  Number of units to trade.
+</ParamField>
+
+<ParamField body="product" type="string" required>
+  Margin product code. One of `CNC`, `NRML`, `MIS`, `CO`, `BO`.
+</ParamField>
+
+<ParamField body="order_type" type="string" required>
+  `MARKET`, `LIMIT`, `SL`, or `SL-M`.
+</ParamField>
+
+<ParamField body="validity" type="string">
+  Order validity: `DAY`, `IOC`, or `TTL`.
+</ParamField>
+
+<ParamField body="price" type="number">
+  Limit price. Required for `LIMIT` and `SL` orders.
+</ParamField>
+
+<ParamField body="trigger_price" type="number">
+  Trigger price. Required for `SL` and `SL-M` orders, and for CO orders.
+</ParamField>
+
+<ParamField body="disclosed_quantity" type="number">
+  Quantity visible in the public order book (equity only).
+</ParamField>
+
+<ParamField body="squareoff" type="number">
+  Square-off value for bracket orders (`bo` variety).
+</ParamField>
+
+<ParamField body="stoploss" type="number">
+  Stop-loss value for bracket orders.
+</ParamField>
+
+<ParamField body="trailing_stoploss" type="number">
+  Trailing stop-loss value for bracket orders.
+</ParamField>
+
+<ParamField body="validity_ttl" type="number">
+  Validity in minutes when `validity` is `TTL`.
+</ParamField>
+
+<ParamField body="iceberg_legs" type="number">
+  Total number of legs for an iceberg order (variety `iceberg`).
+</ParamField>
+
+<ParamField body="iceberg_quantity" type="number">
+  Quantity per iceberg leg.
+</ParamField>
+
+<ParamField body="auction_number" type="number">
+  Unique auction identifier for auction variety orders.
+</ParamField>
+
+<ParamField body="tag" type="string">
+  Optional alphanumeric tag (max 20 chars) to identify the order.
+</ParamField>
+
+---
+
+## modifyOrder
+
+Modify an open order's price, quantity, validity, or trigger.
+
+```typescript
+const { order_id } = await kc.modifyOrder('regular', '112111182345', {
+  price: 1450.5,
+  quantity: 2,
+  order_type: 'LIMIT',
+  validity: 'DAY',
+});
+```
+
+**Signature:** `modifyOrder(variety: Variety, order_id: string, params): Promise<{ order_id: string }>`
+
+<ParamField body="variety" type="string" required>
+  The variety of the original order (`regular`, `amo`, `bo`, `co`, etc.).
+</ParamField>
+
+<ParamField body="order_id" type="string" required>
+  The unique ID of the order to modify.
+</ParamField>
+
+<ParamField body="quantity" type="number">
+  New order quantity.
+</ParamField>
+
+<ParamField body="price" type="number">
+  New limit price.
+</ParamField>
+
+<ParamField body="order_type" type="string">
+  New order type: `MARKET`, `LIMIT`, `SL`, or `SL-M`.
+</ParamField>
+
+<ParamField body="validity" type="string">
+  New validity: `DAY` or `IOC`.
+</ParamField>
+
+<ParamField body="disclosed_quantity" type="number">
+  New disclosed quantity.
+</ParamField>
+
+<ParamField body="trigger_price" type="number">
+  New trigger price.
+</ParamField>
+
+<ParamField body="parent_order_id" type="string">
+  Parent order ID for multi-leg orders such as CO.
+</ParamField>
+
+---
+
+## cancelOrder
+
+Cancel an open order.
+
+```typescript
+const { order_id } = await kc.cancelOrder('regular', '112111182345');
+```
+
+**Signature:** `cancelOrder(variety: Variety, order_id: string, params?): Promise<{ order_id: string }>`
+
+<ParamField body="variety" type="string" required>
+  Variety of the order being cancelled.
+</ParamField>
+
+<ParamField body="order_id" type="string" required>
+  ID of the order to cancel.
+</ParamField>
+
+<ParamField body="parent_order_id" type="string">
+  Parent order ID for multi-leg orders.
+</ParamField>
+
+## exitOrder
+
+`exitOrder` is an alias for `cancelOrder`. Both accept the same parameters and return the same result. Use `exitOrder` when the intent is to exit a CO or BO leg.
+
+```typescript
+await kc.exitOrder('co', '112111182345', { parent_order_id: '112111182000' });
+```
+
+---
+
+## getOrders
+
+Retrieve all orders placed for the current trading day.
+
+```typescript
+const orders = await kc.getOrders();
+orders.forEach((o) => console.log(o.order_id, o.status, o.tradingsymbol));
+```
+
+Returns `Promise<Order[]>`. Key fields on each `Order`:
+
+| Field | Type | Description |
+|---|---|---|
+| `order_id` | `string` | Unique order ID |
+| `exchange_order_id` | `string \| null` | Exchange-assigned ID (null if order didn't reach exchange) |
+| `status` | `string` | `COMPLETE`, `OPEN`, `CANCELLED`, `REJECTED`, etc. |
+| `tradingsymbol` | `string` | Instrument symbol |
+| `transaction_type` | `string` | `BUY` or `SELL` |
+| `quantity` | `number` | Total ordered quantity |
+| `filled_quantity` | `number` | Quantity filled so far |
+| `pending_quantity` | `number` | Remaining quantity |
+| `average_price` | `number` | Average fill price |
+| `order_timestamp` | `Date` | When the API registered the order |
+| `status_message` | `string \| null` | Human-readable status (e.g., rejection reason) |
+
+---
+
+## getOrderHistory
+
+Retrieve the state transitions for a single order.
+
+```typescript
+const history = await kc.getOrderHistory('112111182345');
+history.forEach((state) => console.log(state.status, state.order_timestamp));
+```
+
+Returns `Promise<Order[]>` — an array of `Order` snapshots, one per state change.
+
+---
+
+## getTrades
+
+Retrieve all trades executed during the current trading day.
+
+```typescript
+const trades = await kc.getTrades();
+trades.forEach((t) => console.log(t.trade_id, t.average_price, t.filled));
+```
+
+Returns `Promise<Trade[]>`. Key fields on each `Trade`:
+
+| Field | Type | Description |
+|---|---|---|
+| `trade_id` | `string` | Exchange-assigned trade ID |
+| `order_id` | `string` | Associated order ID |
+| `tradingsymbol` | `string` | Instrument symbol |
+| `transaction_type` | `string` | `BUY` or `SELL` |
+| `average_price` | `number` | Price at which the lot was filled |
+| `filled` | `number` | Filled quantity in this trade |
+| `fill_timestamp` | `Date` | When the trade was filled at the exchange |
+
+---
+
+## getOrderTrades
+
+Retrieve trades associated with a specific order. A single order can be filled across multiple tranches.
+
+```typescript
+const trades = await kc.getOrderTrades('112111182345');
+```
+
+Returns `Promise<Trade[]>`.
+
+---
+
+## orderMargins
+
+Calculate the margin required for a list of orders before placing them. Pass `'compact'` as the second argument to get a leaner response containing only the total margin.
+
+<Tabs>
+  <Tab title="Full response">
+
+```typescript
+import { KiteConnect, MarginOrder } from 'kiteconnect-ts';
+
+const orders: MarginOrder[] = [
+  {
+    exchange: 'NSE',
+    tradingsymbol: 'INFY',
+    transaction_type: 'BUY',
+    variety: 'regular',
+    product: 'MIS',
+    order_type: 'MARKET',
+    quantity: 10,
+  },
+];
+
+const margins = await kc.orderMargins(orders);
+// margins: Margin[]
+console.log(margins[0].total, margins[0].span, margins[0].exposure);
+```
+
+  </Tab>
+  <Tab title="Compact response">
+
+```typescript
+const margins = await kc.orderMargins(orders, 'compact');
+// margins: CompactMargin[]
+console.log(margins[0].total); // only total is available
+```
+
+  </Tab>
+</Tabs>
+
+**Overloads:**
+- `orderMargins(orders: MarginOrder[]): Promise<Margin[]>`
+- `orderMargins(orders: MarginOrder[], mode: 'compact'): Promise<CompactMargin[]>`
+
+`Margin` includes: `total`, `span`, `exposure`, `option_premium`, `additional`, `bo`, `cash`, `var`, `pnl`, `leverage`, and a detailed `charges` breakdown. `CompactMargin` contains only `type`, `tradingsymbol`, `exchange`, and `total`.
+
+---
+
+## orderBasketMargins
+
+Calculate combined margin for a basket of orders, optionally accounting for your existing positions. Three overloads are available.
+
+<Tabs>
+  <Tab title="Basket only">
+
+```typescript
+const result = await kc.orderBasketMargins(orders);
+console.log(result.initial.total, result.final.total);
+// result.orders[i] — per-order margin
+```
+
+  </Tab>
+  <Tab title="With positions">
+
+```typescript
+// Pass false to ignore existing positions
+const result = await kc.orderBasketMargins(orders, false);
+```
+
+  </Tab>
+  <Tab title="Compact mode">
+
+```typescript
+const result = await kc.orderBasketMargins(orders, true, 'compact');
+// result.initial, result.final, result.orders are all CompactMargin
+console.log(result.final.total);
+```
+
+  </Tab>
+</Tabs>
+
+**Overloads:**
+- `orderBasketMargins(orders): Promise<{ initial: Margin; final: Margin; orders: Margin[] }>`
+- `orderBasketMargins(orders, consider_positions): Promise<{ initial: Margin; final: Margin; orders: Margin[] }>`
+- `orderBasketMargins(orders, consider_positions, mode: 'compact'): Promise<{ initial: CompactMargin; final: CompactMargin; orders: CompactMargin[] }>`
+
+`consider_positions` defaults to `true`.

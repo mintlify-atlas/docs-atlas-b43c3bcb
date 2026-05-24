@@ -1,0 +1,299 @@
+---
+title: "Fetch quotes, instruments, and historical data"
+description: "Retrieve live market quotes, OHLC snapshots, last traded prices, historical OHLC candles, and the full instruments master using KiteConnect."
+---
+
+KiteConnect provides four methods for live market data (instruments master, full quote, OHLC, and LTP) and one method for historical candles. You identify instruments using the `exchange:tradingsymbol` format (e.g., `NSE:INFY`) for quote methods, and by numeric `instrument_token` for historical data.
+
+## getInstruments
+
+Download the full list of tradeable instruments across all exchanges, or filter by one or more exchanges.
+
+```typescript
+// All instruments across every exchange
+const all = await kc.getInstruments();
+
+// Only NSE instruments
+const nse = await kc.getInstruments(['NSE']);
+
+// Multiple exchanges
+const fno = await kc.getInstruments(['NFO', 'BFO']);
+```
+
+Returns `Promise<Instrument[]>`.
+
+<Note>
+  The instruments master is a large dataset — often several hundred kilobytes
+  with tens of thousands of entries. Fetch it once at application startup or
+  cache it, rather than calling it on every request.
+</Note>
+
+<ResponseField name="instrument_token" type="string">
+  Numerical identifier used to subscribe to live market data via the WebSocket
+  API (returned as a string from the CSV source).
+</ResponseField>
+
+<ResponseField name="exchange_token" type="string">
+  The numerical identifier issued by the exchange.
+</ResponseField>
+
+<ResponseField name="tradingsymbol" type="string">
+  Exchange trading symbol (e.g., `RELIANCE`, `NIFTY23DECFUT`).
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Company or contract name (populated for equity instruments).
+</ResponseField>
+
+<ResponseField name="last_price" type="number">
+  Last traded market price at the time of the master download.
+</ResponseField>
+
+<ResponseField name="expiry" type="Date">
+  Expiry date for derivatives instruments. Empty for equity.
+</ResponseField>
+
+<ResponseField name="strike" type="number">
+  Strike price for options contracts. `0` for non-options.
+</ResponseField>
+
+<ResponseField name="tick_size" type="number">
+  Minimum price movement (price tick).
+</ResponseField>
+
+<ResponseField name="lot_size" type="number">
+  Quantity of a single lot (relevant for F&O).
+</ResponseField>
+
+<ResponseField name="instrument_type" type="string">
+  `EQ` (equity), `FUT` (futures), `CE` (call option), or `PE` (put option).
+</ResponseField>
+
+<ResponseField name="segment" type="string">
+  Segment the instrument belongs to (e.g., `NSE`, `NFO-FUT`, `NFO-OPT`).
+</ResponseField>
+
+<ResponseField name="exchange" type="string">
+  Exchange where the instrument is listed.
+</ResponseField>
+
+---
+
+## getQuote
+
+Retrieve full market depth and quote data for one or more instruments.
+
+```typescript
+const quotes = await kc.getQuote(['NSE:INFY', 'NSE:RELIANCE']);
+
+const infy = quotes['NSE:INFY'];
+console.log(infy.last_price, infy.volume);
+console.log(infy.ohlc.open, infy.ohlc.high, infy.ohlc.low, infy.ohlc.close);
+console.log(infy.depth.buy[0].price, infy.depth.sell[0].price);
+```
+
+Returns `Promise<Record<string, Quote>>`. The response is keyed by the `exchange:tradingsymbol` string you passed in.
+
+<ResponseField name="instrument_token" type="number">
+  Numerical exchange instrument identifier.
+</ResponseField>
+
+<ResponseField name="timestamp" type="string">
+  Exchange timestamp of the quote packet.
+</ResponseField>
+
+<ResponseField name="last_trade_time" type="string | null">
+  Timestamp of the last trade.
+</ResponseField>
+
+<ResponseField name="last_price" type="number">
+  Last traded market price.
+</ResponseField>
+
+<ResponseField name="last_quantity" type="number">
+  Quantity of the last trade.
+</ResponseField>
+
+<ResponseField name="average_price" type="number">
+  Volume-weighted average price (VWAP) for the session.
+</ResponseField>
+
+<ResponseField name="volume" type="number">
+  Total volume traded today.
+</ResponseField>
+
+<ResponseField name="buy_quantity" type="number">
+  Aggregate pending buy order quantity at the exchange.
+</ResponseField>
+
+<ResponseField name="sell_quantity" type="number">
+  Aggregate pending sell order quantity at the exchange.
+</ResponseField>
+
+<ResponseField name="open_interest" type="number">
+  Open interest (F&O only).
+</ResponseField>
+
+<ResponseField name="oi" type="number">
+  Current open interest for the session.
+</ResponseField>
+
+<ResponseField name="oi_day_high" type="number">
+  Highest open interest recorded during the day.
+</ResponseField>
+
+<ResponseField name="oi_day_low" type="number">
+  Lowest open interest recorded during the day.
+</ResponseField>
+
+<ResponseField name="net_change" type="number">
+  Absolute change from the previous close to the last price.
+</ResponseField>
+
+<ResponseField name="lower_circuit_limit" type="number">
+  Current lower circuit breaker price.
+</ResponseField>
+
+<ResponseField name="upper_circuit_limit" type="number">
+  Current upper circuit breaker price.
+</ResponseField>
+
+<ResponseField name="ohlc" type="object">
+  <Expandable title="ohlc properties">
+    <ResponseField name="open" type="number">Opening price for the day.</ResponseField>
+    <ResponseField name="high" type="number">Highest price traded today.</ResponseField>
+    <ResponseField name="low" type="number">Lowest price traded today.</ResponseField>
+    <ResponseField name="close" type="number">Previous day's closing price.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="depth" type="object">
+  <Expandable title="depth properties">
+    <ResponseField name="buy" type="object[]">
+      Up to 5 best bid levels. Each entry has `price`, `orders` (number of
+      pending orders), and `quantity`.
+    </ResponseField>
+    <ResponseField name="sell" type="object[]">
+      Up to 5 best ask levels. Each entry has `price`, `orders`, and `quantity`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## getOHLC
+
+Retrieve OHLC and last price for one or more instruments. Lighter than a full quote when you don't need order book depth.
+
+```typescript
+const ohlc = await kc.getOHLC(['NSE:INFY', 'BSE:RELIANCE']);
+
+const infy = ohlc['NSE:INFY'];
+console.log(infy.last_price);
+console.log(infy.ohlc.open, infy.ohlc.close);
+```
+
+Returns `Promise<Record<string, { instrument_token: number; last_price: number; ohlc: { open: number; high: number; low: number; close: number } }>>`.
+
+---
+
+## getLTP
+
+Retrieve only the last traded price for one or more instruments. Use this for the most lightweight market-data call.
+
+```typescript
+const ltp = await kc.getLTP('NSE:NIFTY 50');
+console.log(ltp['NSE:NIFTY 50'].last_price);
+
+// Multiple instruments
+const ltps = await kc.getLTP(['NSE:INFY', 'NSE:TCS']);
+```
+
+Returns `Promise<Record<string, { instrument_token: number; last_price: number }>>`.
+
+---
+
+## getHistoricalData
+
+Retrieve OHLCV candle data for an instrument over a date range.
+
+```typescript
+const candles = await kc.getHistoricalData(
+  '408065',          // instrument_token for NSE:INFY
+  '5minute',
+  '2024-01-01 09:15:00',
+  '2024-01-31 15:30:00',
+  false,             // continuous — set true for continuous futures contracts
+  false              // oi — set true to include open interest data
+);
+
+candles.forEach((c) => {
+  console.log(c.date, c.open, c.high, c.low, c.close, c.volume);
+});
+```
+
+**Signature:**
+```typescript
+getHistoricalData(
+  instrument_token: string,
+  interval: 'minute' | 'day' | '3minute' | '5minute' | '10minute' | '15minute' | '30minute' | '60minute',
+  from_date: string | Date,
+  to_date: string | Date,
+  continuous?: boolean,
+  oi?: boolean
+): Promise<{ date: Date; open: number; high: number; low: number; close: number; volume: number; oi?: number }>
+```
+
+<ParamField body="instrument_token" type="string" required>
+  The numeric instrument token from the instruments master. Retrieve it via
+  `getInstruments()` and look up your symbol.
+</ParamField>
+
+<ParamField body="interval" type="string" required>
+  Candle interval. Supported values:
+
+  - `minute` — 1-minute candles
+  - `3minute` — 3-minute candles
+  - `5minute` — 5-minute candles
+  - `10minute` — 10-minute candles
+  - `15minute` — 15-minute candles
+  - `30minute` — 30-minute candles
+  - `60minute` — 60-minute candles
+  - `day` — Daily candles
+</ParamField>
+
+<ParamField body="from_date" type="string | Date" required>
+  Start of the date range. Pass a `Date` object or a string in `yyyy-mm-dd HH:MM:SS` format.
+</ParamField>
+
+<ParamField body="to_date" type="string | Date" required>
+  End of the date range. Same format as `from_date`.
+</ParamField>
+
+<ParamField body="continuous" type="boolean" default="false">
+  When `true`, returns a continuous back-adjusted series for futures and options
+  instruments instead of the front-month contract.
+</ParamField>
+
+<ParamField body="oi" type="boolean" default="false">
+  When `true`, each candle includes an `oi` field with the open interest at that
+  timestamp (F&O instruments only).
+</ParamField>
+
+Each returned candle object has these fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `date` | `Date` | Candle open timestamp |
+| `open` | `number` | Opening price |
+| `high` | `number` | Highest price in the interval |
+| `low` | `number` | Lowest price in the interval |
+| `close` | `number` | Closing price |
+| `volume` | `number` | Volume traded in the interval |
+| `oi` | `number` | Open interest (only present when `oi: true`) |
+
+<Tip>
+  To look up the `instrument_token` for a symbol, call `getInstruments()` once,
+  filter by `tradingsymbol`, and cache the token locally. Avoid fetching the
+  instruments master on every historical data request.
+</Tip>

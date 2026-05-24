@@ -1,0 +1,239 @@
+---
+title: 'Use typed enums and constants in kiteconnect-ts'
+description: 'Learn the three ways to use type-safe enums and constants in kiteconnect-ts: string literals, imported const objects, or class member constants.'
+---
+
+kiteconnect-ts exports values as JavaScript `const` objects rather than TypeScript `enum` declarations. This is intentional: it lets you pass a plain string literal or use the const object interchangeably, giving you full autocomplete and type-checking without forcing you to import anything. Class member constants are also available on every `KiteConnect` and `KiteTicker` instance for drop-in compatibility with kiteconnectjs.
+
+## Three ways to use constants
+
+<Steps>
+  <Step title="Option 1: String literal">
+    Every parameter that accepts a specific set of values is typed as a union of string literals. You can pass the string directly and TypeScript will validate it at compile time.
+
+    ```typescript
+    import { KiteConnect } from 'kiteconnect-ts';
+
+    const kc = new KiteConnect({ api_key: 'YOUR_API_KEY' });
+
+    const instruments = await kc.getInstruments(['NSE']);
+    ```
+  </Step>
+
+  <Step title="Option 2: Imported const object">
+    Import the named const object and access its members. This is the recommended approach when you want explicit names in your code and full IDE autocompletion.
+
+    ```typescript
+    import { Exchange, KiteConnect } from 'kiteconnect-ts';
+
+    const kc = new KiteConnect({ api_key: 'YOUR_API_KEY' });
+
+    const instruments = await kc.getInstruments([Exchange.NSE]);
+    ```
+  </Step>
+
+  <Step title="Option 3: Class member constants">
+    Every constant is also exposed as a `readonly` member on the `KiteConnect` instance. This is primarily for backwards compatibility when migrating from kiteconnectjs.
+
+    ```typescript
+    import { KiteConnect } from 'kiteconnect-ts';
+
+    const kc = new KiteConnect({ api_key: 'YOUR_API_KEY' });
+
+    const instruments = await kc.getInstruments([kc.EXCHANGE_NSE]);
+    ```
+  </Step>
+</Steps>
+
+## Available const objects
+
+The following const objects are exported from `kiteconnect-ts` and can be imported directly.
+
+### `Exchange`
+
+Supported stock and commodity exchanges.
+
+| Member | Value |
+|--------|-------|
+| `Exchange.NSE` | `'NSE'` |
+| `Exchange.BSE` | `'BSE'` |
+| `Exchange.NFO` | `'NFO'` |
+| `Exchange.CDS` | `'CDS'` |
+| `Exchange.BCD` | `'BCD'` |
+| `Exchange.BFO` | `'BFO'` |
+| `Exchange.MCX` | `'MCX'` |
+
+### `TransactionType`
+
+Direction of a trade.
+
+| Member | Value |
+|--------|-------|
+| `TransactionType.BUY` | `'BUY'` |
+| `TransactionType.SELL` | `'SELL'` |
+
+### `ProductType`
+
+Margin product types.
+
+| Member | Value |
+|--------|-------|
+| `ProductType.NRML` | `'NRML'` |
+| `ProductType.MIS` | `'MIS'` |
+| `ProductType.CNC` | `'CNC'` |
+| `ProductType.CO` | `'CO'` |
+| `ProductType.BO` | `'BO'` |
+
+### `OrderType`
+
+Order execution types.
+
+| Member | Value |
+|--------|-------|
+| `OrderType.LIMIT` | `'LIMIT'` |
+| `OrderType.MARKET` | `'MARKET'` |
+| `OrderType.SL` | `'SL'` |
+| `OrderType['SL-M']` | `'SL-M'` |
+
+### `Variety`
+
+Order varieties.
+
+| Member | Value |
+|--------|-------|
+| `Variety.amo` | `'amo'` |
+| `Variety.auction` | `'auction'` |
+| `Variety.bo` | `'bo'` |
+| `Variety.co` | `'co'` |
+| `Variety.iceberg` | `'iceberg'` |
+| `Variety.regular` | `'regular'` |
+
+### `Validity`
+
+Order validity windows.
+
+| Member | Value |
+|--------|-------|
+| `Validity.DAY` | `'DAY'` |
+| `Validity.IOC` | `'IOC'` |
+| `Validity.TTL` | `'TTL'` |
+
+### `TriggerType`
+
+GTT (Good Till Triggered) order types.
+
+| Member | Value |
+|--------|-------|
+| `TriggerType['two-leg']` | `'two-leg'` |
+| `TriggerType.single` | `'single'` |
+
+## `KiteConnect` class member constants
+
+Every `KiteConnect` instance exposes the following `readonly` properties. They hold the same string values as the const objects above.
+
+<CodeGroup>
+
+```typescript Products
+kc.PRODUCT_MIS      // 'MIS'
+kc.PRODUCT_CNC      // 'CNC'
+kc.PRODUCT_NRML     // 'NRML'
+kc.PRODUCT_CO       // 'CO'
+kc.PRODUCT_BO       // 'BO'
+```
+
+```typescript Order types
+kc.ORDER_TYPE_MARKET  // 'MARKET'
+kc.ORDER_TYPE_LIMIT   // 'LIMIT'
+kc.ORDER_TYPE_SLM     // 'SL-M'
+kc.ORDER_TYPE_SL      // 'SL'
+```
+
+```typescript Varieties
+kc.VARIETY_REGULAR   // 'regular'
+kc.VARIETY_BO        // 'bo'
+kc.VARIETY_CO        // 'co'
+kc.VARIETY_AMO       // 'amo'
+kc.VARIETY_ICEBERG   // 'iceberg'
+kc.VARIETY_AUCTION   // 'auction'
+```
+
+```typescript Transaction types
+kc.TRANSACTION_TYPE_BUY   // 'BUY'
+kc.TRANSACTION_TYPE_SELL  // 'SELL'
+```
+
+```typescript Validities
+kc.VALIDITY_DAY  // 'DAY'
+kc.VALIDITY_IOC  // 'IOC'
+kc.VALIDITY_TTL  // 'TTL'
+```
+
+```typescript Exchanges
+kc.EXCHANGE_NSE  // 'NSE'
+kc.EXCHANGE_BSE  // 'BSE'
+kc.EXCHANGE_NFO  // 'NFO'
+kc.EXCHANGE_CDS  // 'CDS'
+kc.EXCHANGE_BCD  // 'BCD'
+kc.EXCHANGE_BFO  // 'BFO'
+kc.EXCHANGE_MCX  // 'MCX'
+```
+
+```typescript Margins
+kc.MARGIN_EQUITY     // 'equity'
+kc.MARGIN_COMMODITY  // 'commodity'
+```
+
+```typescript GTT types
+kc.GTT_TYPE_OCO     // 'two-leg'
+kc.GTT_TYPE_SINGLE  // 'single'
+```
+
+```typescript GTT statuses
+kc.GTT_STATUS_ACTIVE     // 'active'
+kc.GTT_STATUS_TRIGGERED  // 'triggered'
+kc.GTT_STATUS_DISABLED   // 'disabled'
+kc.GTT_STATUS_EXPIRED    // 'expired'
+kc.GTT_STATUS_CANCELLED  // 'cancelled'
+kc.GTT_STATUS_REJECTED   // 'rejected'
+kc.GTT_STATUS_DELETED    // 'deleted'
+```
+
+```typescript Position types
+kc.POSITION_TYPE_DAY       // 'day'
+kc.POSITION_TYPE_OVERNIGHT // 'overnight'
+```
+
+```typescript Order statuses
+kc.STATUS_CANCELLED  // 'CANCELLED'
+kc.STATUS_REJECTED   // 'REJECTED'
+kc.STATUS_COMPLETE   // 'COMPLETE'
+```
+
+</CodeGroup>
+
+## `KiteTicker` mode constants
+
+The `KiteTicker` instance exposes three `readonly` mode constants used with `ticker.setMode()`.
+
+| Property | Value | Description |
+|----------|-------|-------------|
+| `ticker.modeFull` | `'full'` | Full quote including market depth (184 bytes for tradable, 32 bytes for indices) |
+| `ticker.modeQuote` | `'quote'` | Quote excluding market depth (44 bytes for tradable, 28 bytes for indices) |
+| `ticker.modeLTP` | `'ltp'` | Last traded price only (8 bytes) |
+
+```typescript
+import { KiteTicker } from 'kiteconnect-ts';
+
+const ticker = new KiteTicker({
+  api_key: 'YOUR_API_KEY',
+  access_token: 'YOUR_ACCESS_TOKEN',
+});
+
+ticker.on('connect', () => {
+  const tokens = [738561];
+  ticker.subscribe(tokens);
+  ticker.setMode(ticker.modeFull, tokens);
+});
+
+ticker.connect();
+```

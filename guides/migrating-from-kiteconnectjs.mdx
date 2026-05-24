@@ -1,0 +1,141 @@
+---
+title: 'Migrate from kiteconnectjs to kiteconnect-ts'
+description: 'kiteconnect-ts is a drop-in replacement for kiteconnectjs. Replace the package, update your import, and gain full TypeScript types with no other changes required.'
+---
+
+kiteconnect-ts is an unofficial, community-maintained library that mirrors the official Zerodha [kiteconnectjs](https://github.com/zerodha/kiteconnectjs) API one-to-one. Every class, method, and constant is identical, so you can switch packages and your existing code will continue to work as-is. The only thing you gain immediately is TypeScript types.
+
+<Note>
+  kiteconnect-ts is not the official Zerodha library. It is an independent TypeScript port maintained by the community. The official package is [kiteconnectjs](https://github.com/zerodha/kiteconnectjs).
+</Note>
+
+## Migration steps
+
+<Steps>
+  <Step title="Replace the package">
+    Uninstall kiteconnectjs and install kiteconnect-ts.
+
+    <CodeGroup>
+
+    ```bash npm
+    npm uninstall kiteconnect
+    npm install kiteconnect-ts
+    ```
+
+    ```bash yarn
+    yarn remove kiteconnect
+    yarn add kiteconnect-ts
+    ```
+
+    ```bash pnpm
+    pnpm remove kiteconnect
+    pnpm add kiteconnect-ts
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Update your import">
+    Change the package name in your import statement. Nothing else in the import needs to change — named exports like `KiteConnect` and `KiteTicker` are identical.
+
+    ```diff
+    - const { KiteConnect } = require('kiteconnect');
+    + import { KiteConnect } from 'kiteconnect-ts';
+    ```
+
+    If you are already using ES module imports:
+
+    ```diff
+    - import { KiteConnect } from 'kiteconnect';
+    + import { KiteConnect } from 'kiteconnect-ts';
+    ```
+  </Step>
+
+  <Step title="Verify your existing code still works">
+    No further changes are required for basic usage. Initialise the class and call methods exactly as before.
+
+    ```typescript
+    import { KiteConnect } from 'kiteconnect-ts';
+
+    const kc = new KiteConnect({
+      api_key: 'YOUR_API_KEY',
+    });
+
+    // Everything below is unchanged from kiteconnectjs
+    const { access_token } = await kc.generateSession(
+      'request_token',
+      'YOUR_API_SECRET'
+    );
+
+    kc.setAccessToken(access_token);
+
+    const orders = await kc.getOrders();
+    ```
+  </Step>
+</Steps>
+
+## Class member constants still work
+
+If your kiteconnectjs code used instance constants like `kc.EXCHANGE_NSE` or `kc.PRODUCT_MIS`, they continue to work without any changes. They are preserved on the `KiteConnect` instance as `readonly` properties.
+
+```typescript
+import { KiteConnect } from 'kiteconnect-ts';
+
+const kc = new KiteConnect({ api_key: 'YOUR_API_KEY' });
+
+// These all work exactly as in kiteconnectjs
+const order = await kc.placeOrder(kc.VARIETY_REGULAR, {
+  exchange: kc.EXCHANGE_NSE,
+  tradingsymbol: 'INFY',
+  transaction_type: kc.TRANSACTION_TYPE_BUY,
+  quantity: 1,
+  product: kc.PRODUCT_CNC,
+  order_type: kc.ORDER_TYPE_MARKET,
+});
+```
+
+## Gradually adopting TypeScript types
+
+Once you have migrated, you can start adding types incrementally. kiteconnect-ts exports interfaces and const objects for every parameter and response shape.
+
+```typescript
+import {
+  KiteConnect,
+  PlaceOrderParams,
+  Order,
+  Exchange,
+  ProductType,
+  OrderType,
+} from 'kiteconnect-ts';
+
+const kc = new KiteConnect({ api_key: 'YOUR_API_KEY' });
+
+// Use PlaceOrderParams to type your order objects
+const params: PlaceOrderParams = {
+  exchange: Exchange.NSE,
+  tradingsymbol: 'INFY',
+  transaction_type: 'BUY',
+  quantity: 1,
+  product: ProductType.CNC,
+  order_type: OrderType.MARKET,
+};
+
+const { order_id } = await kc.placeOrder('regular', params);
+
+// Response types are inferred automatically
+const orders: Order[] = await kc.getOrders();
+```
+
+## Notable changes in kiteconnect-ts
+
+The following changes were introduced across kiteconnect-ts versions. They are all additive and do not break kiteconnectjs compatibility.
+
+| Version | Change |
+|---------|--------|
+| 1.1.1 | `Date` object returned in socket order payload instead of a string |
+| 1.1.0 | `getQuote`, `getLTP`, `getOHLC` now accept a single instrument string in addition to an array |
+| 1.1.0 | `crypto-js` dependency removed; Node.js built-in `crypto` module is used instead |
+| 1.0.0 | KiteTicker event callbacks are fully typed |
+| 0.5.0 | Exported const objects (`Exchange`, `ProductType`, etc.) added |
+| 0.4.3 | `modeFull`, `modeQuote`, `modeLTP` on KiteTicker made non-static for kiteconnectjs compatibility |
+| 0.3.0 | Full rewrite to match kiteconnectjs APIs for easy migration |

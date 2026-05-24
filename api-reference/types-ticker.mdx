@@ -1,0 +1,352 @@
+---
+title: "KiteTicker TypeScript type reference"
+description: "Every type exported from the KiteTicker module: TickLtp, TickQuote, TickFull, the Tick discriminated union, TickerEvents map, OrderUpdatePostback, and KiteTickerParams."
+---
+
+All types described here are exported directly from `kiteconnect-ts` and derived from the source without modification. Import them alongside the class:
+
+```typescript
+import {
+  KiteTicker,
+  Tick,
+  TickFull,
+  TickerEvent,
+  TickerEvents,
+  KiteTickerParams,
+} from 'kiteconnect-ts';
+```
+
+---
+
+## Tick packet types
+
+The WebSocket server sends binary packets in one of five formats depending on the mode and whether the instrument is an index or a tradable instrument. Each format maps to a distinct TypeScript interface. All five are united in the `Tick` discriminated union type.
+
+### TickLtp
+
+The smallest possible packet — 8 bytes. Produced when mode is set to `ltp` for any instrument.
+
+```typescript
+interface TickLtp {
+  tradable: boolean;
+  mode: 'ltp';
+  instrument_token: number;
+  last_price: number;
+}
+```
+
+<ResponseField name="tradable" type="boolean">`false` for indices, `true` for all tradable instruments.</ResponseField>
+<ResponseField name="mode" type="'ltp'">Discriminant literal — always `'ltp'` for this type.</ResponseField>
+<ResponseField name="instrument_token" type="number">Numeric instrument token.</ResponseField>
+<ResponseField name="last_price" type="number">Last traded price.</ResponseField>
+
+---
+
+### TickIndexQuote
+
+Produced for index instruments in `quote` mode (28 bytes). Extends `TickLtp` with OHLC and change data.
+
+```typescript
+interface TickIndexQuote extends Omit<TickLtp, 'mode'> {
+  mode: 'quote';
+  ohlc: { high: number; low: number; open: number; close: number };
+  change: number;
+}
+```
+
+<ResponseField name="mode" type="'quote'">Discriminant literal — always `'quote'` for this type.</ResponseField>
+<ResponseField name="instrument_token" type="number">Numeric instrument token.</ResponseField>
+<ResponseField name="last_price" type="number">Last traded price.</ResponseField>
+<ResponseField name="ohlc" type="object">
+  <Expandable title="ohlc fields">
+    <ResponseField name="open" type="number">Day's opening price.</ResponseField>
+    <ResponseField name="high" type="number">Day's high.</ResponseField>
+    <ResponseField name="low" type="number">Day's low.</ResponseField>
+    <ResponseField name="close" type="number">Previous day's close.</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="change" type="number">Percentage change from previous close.</ResponseField>
+
+---
+
+### TickIndexFull
+
+Produced for index instruments in `full` mode (32 bytes). Extends `TickIndexQuote` with an exchange timestamp.
+
+```typescript
+interface TickIndexFull extends Omit<TickIndexQuote, 'mode'> {
+  mode: 'full';
+  timestamp: Date;
+}
+```
+
+<ResponseField name="mode" type="'full'">Discriminant literal — always `'full'` for this type.</ResponseField>
+<ResponseField name="timestamp" type="Date">Exchange timestamp of the tick.</ResponseField>
+
+---
+
+### TickQuote
+
+Produced for tradable (non-index) instruments in `quote` mode (44 bytes). Extends `TickLtp` with volume, OHLC, and depth-adjacent totals.
+
+```typescript
+interface TickQuote extends Omit<TickLtp, 'mode'> {
+  mode: 'quote';
+  last_traded_quantity: number;
+  average_traded_price: number;
+  volume_traded: number;
+  total_buy_quantity: number;
+  total_sell_quantity: number;
+  ohlc: { open: number; high: number; low: number; close: number };
+  change: number;
+}
+```
+
+<ResponseField name="mode" type="'quote'">Discriminant literal.</ResponseField>
+<ResponseField name="last_traded_quantity" type="number">Quantity in the last trade.</ResponseField>
+<ResponseField name="average_traded_price" type="number">Volume-weighted average price.</ResponseField>
+<ResponseField name="volume_traded" type="number">Total volume traded today.</ResponseField>
+<ResponseField name="total_buy_quantity" type="number">Total pending buy quantity in the order book.</ResponseField>
+<ResponseField name="total_sell_quantity" type="number">Total pending sell quantity in the order book.</ResponseField>
+<ResponseField name="ohlc" type="object">
+  <Expandable title="ohlc fields">
+    <ResponseField name="open" type="number">Day's opening price.</ResponseField>
+    <ResponseField name="high" type="number">Day's high.</ResponseField>
+    <ResponseField name="low" type="number">Day's low.</ResponseField>
+    <ResponseField name="close" type="number">Previous day's close.</ResponseField>
+  </Expandable>
+</ResponseField>
+<ResponseField name="change" type="number">Percentage change from previous close.</ResponseField>
+
+---
+
+### TickFull
+
+The largest packet — 184 bytes. Produced for tradable instruments in `full` mode. Extends `TickQuote` with timestamps, open interest, and 5-level market depth.
+
+```typescript
+interface TickFull extends Omit<TickQuote, 'mode'> {
+  mode: 'full';
+  last_trade_time: Date;
+  exchange_timestamp: Date;
+  oi: number;
+  oi_day_high: number;
+  oi_day_low: number;
+  depth: {
+    buy:  { quantity: number; price: number; orders: number }[];
+    sell: { quantity: number; price: number; orders: number }[];
+  };
+}
+```
+
+<ResponseField name="mode" type="'full'">Discriminant literal.</ResponseField>
+<ResponseField name="last_trade_time" type="Date">Timestamp of the last trade.</ResponseField>
+<ResponseField name="exchange_timestamp" type="Date">Exchange packet timestamp.</ResponseField>
+<ResponseField name="oi" type="number">Open interest (F&O instruments).</ResponseField>
+<ResponseField name="oi_day_high" type="number">Day's highest open interest.</ResponseField>
+<ResponseField name="oi_day_low" type="number">Day's lowest open interest.</ResponseField>
+<ResponseField name="depth" type="object">
+  5-level order book. Contains ten entries total — five buy (bid) levels and five sell (ask) levels.
+  <Expandable title="depth fields">
+    <ResponseField name="buy" type="object[]">
+      Five bid levels, each containing:
+      - `quantity` — bid quantity
+      - `price` — bid price
+      - `orders` — number of orders at this level
+    </ResponseField>
+    <ResponseField name="sell" type="object[]">
+      Five ask levels, each containing:
+      - `quantity` — ask quantity
+      - `price` — ask price
+      - `orders` — number of orders at this level
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+### Tick (discriminated union)
+
+```typescript
+type Tick =
+  | TickLtp
+  | TickIndexQuote
+  | TickIndexFull
+  | TickQuote
+  | TickFull;
+```
+
+`Tick` is the discriminated union of all five packet types. The discriminant is `mode`. TypeScript narrows the type inside each branch so you only access fields that are actually present in the packet.
+
+#### Type narrowing example
+
+```typescript
+import { Tick, TickFull } from 'kiteconnect-ts';
+
+ticker.on('ticks', (ticks: Tick[]) => {
+  for (const tick of ticks) {
+    if (tick.mode === 'full') {
+      // tick is TickFull here — depth is available
+      console.log('Best bid:', tick.depth.buy[0]?.price);
+      console.log('Best ask:', tick.depth.sell[0]?.price);
+      console.log('OI:', tick.oi);
+    } else if (tick.mode === 'quote') {
+      // tick is TickIndexQuote | TickQuote
+      console.log('Volume:', (tick as any).volume_traded ?? 'index');
+    } else {
+      // tick is TickLtp
+      console.log('LTP:', tick.last_price);
+    }
+  }
+});
+```
+
+<Note>
+  `TickIndexQuote` and `TickQuote` share the same `mode: 'quote'` discriminant but have different shapes. Distinguish them using the `tradable` field — indices always have `tradable: false`.
+</Note>
+
+---
+
+## Event types
+
+### TickerEvent
+
+```typescript
+type TickerEvent = keyof TickerEvents;
+// 'connect' | 'ticks' | 'disconnect' | 'error' | 'close'
+// | 'reconnect' | 'noreconnect' | 'message' | 'order_update'
+```
+
+A string union of all valid event names you can pass to `ticker.on()`.
+
+---
+
+### TickerEvents
+
+```typescript
+type TickerEvents = {
+  connect:       () => void | Promise<void>;
+  ticks:         (ticks: any[]) => void | Promise<void>;
+  disconnect:    (error: Error) => void | Promise<void>;
+  error:         (error: Error) => void | Promise<void>;
+  close:         () => void | Promise<void>;
+  reconnect:     (retries: number, interval: number) => void | Promise<void>;
+  noreconnect:   () => void | Promise<void>;
+  order_update:  (order: Order) => void | Promise<void>;
+  message:       (data: ArrayBuffer) => void | Promise<void>;
+};
+```
+
+A mapped type where each key is a `TickerEvent` name and the value is the exact callback signature the `on()` method expects. TypeScript enforces the correct callback signature at the call site.
+
+| Event | Callback | Description |
+|---|---|---|
+| `connect` | `() => void` | Fired when WebSocket opens |
+| `ticks` | `(ticks: any[]) => void` | Fired when tick packets are received |
+| `disconnect` | `(error: Error) => void` | Fired when connection drops |
+| `error` | `(error: Error) => void` | Fired on socket errors |
+| `close` | `() => void` | Fired on clean socket close |
+| `reconnect` | `(retries, interval) => void` | Fired on each reconnect attempt |
+| `noreconnect` | `() => void` | Fired when max retries is exhausted |
+| `order_update` | `(order: Order) => void` | Fired when a user order postback arrives |
+| `message` | `(data: ArrayBuffer) => void` | Fired for every raw binary frame |
+
+```typescript
+import { TickerEvents } from 'kiteconnect-ts';
+
+// Use the mapped type to define typed callbacks
+const onTicks: TickerEvents['ticks'] = (ticks) => {
+  console.log(`Received ${ticks.length} ticks`);
+};
+
+const onReconnect: TickerEvents['reconnect'] = (retries, interval) => {
+  console.log(`Attempt ${retries}, next in ${interval}s`);
+};
+
+ticker.on('ticks', onTicks);
+ticker.on('reconnect', onReconnect);
+```
+
+---
+
+### OrderUpdatePostback
+
+```typescript
+interface OrderUpdatePostback extends Order {}
+```
+
+The shape of the data delivered to `order_update` callbacks. It is identical to the `Order` interface from `kiteconnect-ts` — see the [KiteConnect type reference](/api-reference/types-connect#order) for all fields.
+
+```typescript
+ticker.on('order_update', (order) => {
+  // order has all fields of the Order interface
+  console.log(order.order_id, order.status, order.filled_quantity);
+});
+```
+
+---
+
+## Param types
+
+### KiteTickerParams
+
+Constructor parameters for `KiteTicker`. See the [KiteTickerParams reference](/api-reference/kiteticker-params) for full details.
+
+<ResponseField name="api_key" type="string" required>
+  API key issued by Zerodha.
+</ResponseField>
+<ResponseField name="access_token" type="string" required>
+  Access token from the login flow.
+</ResponseField>
+<ResponseField name="reconnect" type="boolean">
+  Enable auto-reconnect. Default: `true`.
+</ResponseField>
+<ResponseField name="max_retry" type="number">
+  Maximum reconnection attempts. Default: `50`, maximum: `300`.
+</ResponseField>
+<ResponseField name="max_delay" type="number">
+  Maximum back-off delay in seconds. Default: `60`, minimum: `5`.
+</ResponseField>
+<ResponseField name="root" type="string">
+  WebSocket server URL. Default: `"wss://ws.kite.trade/"`.
+</ResponseField>
+
+---
+
+## Complete usage example
+
+```typescript
+import { KiteTicker, Tick } from 'kiteconnect-ts';
+
+const ticker = new KiteTicker({
+  api_key: process.env.KITE_API_KEY!,
+  access_token: process.env.KITE_ACCESS_TOKEN!,
+});
+
+ticker.connect();
+
+ticker.on('connect', () => {
+  const tokens = [738561, 779521];
+  ticker.subscribe(tokens);
+  ticker.setMode(ticker.modeFull, tokens);
+});
+
+ticker.on('ticks', (ticks: Tick[]) => {
+  for (const tick of ticks) {
+    if (tick.mode === 'full') {
+      // tick is TickFull here, depth is available
+      console.log(tick.depth.buy);
+    }
+  }
+});
+
+ticker.on('disconnect', (err) => {
+  console.error('Disconnected:', err.message);
+});
+
+ticker.on('order_update', (order) => {
+  if (order.status === 'COMPLETE') {
+    console.log(`Order ${order.order_id} filled at ${order.average_price}`);
+  }
+});
+```

@@ -1,0 +1,475 @@
+---
+title: "Trade mutual funds and manage SIPs"
+description: "Place and cancel mutual fund lump-sum orders, create and manage Systematic Investment Plans (SIPs), and browse your MF holdings and the instruments master."
+---
+
+KiteConnect supports direct mutual fund transactions through the BSE StarMF platform. You can place lump-sum buy and sell orders, set up recurring Systematic Investment Plans (SIPs) with configurable frequency and instalments, view your current MF holdings, and browse the available fund universe.
+
+## getMFOrders
+
+Retrieve mutual fund orders. Pass an `order_id` to fetch a single order; omit it to retrieve all orders for the current day.
+
+```typescript
+// All MF orders for today
+const orders = await kc.getMFOrders();
+
+// Single order
+const order = await kc.getMFOrders('123456789');
+```
+
+Returns `Promise<MFOrder | MFOrder[]>`.
+
+Key fields on `MFOrder`:
+
+<ResponseField name="order_id" type="string">
+  Unique order ID assigned by Kite.
+</ResponseField>
+
+<ResponseField name="exchange_order_id" type="string | null">
+  Exchange-assigned order ID. `null` if the order didn't reach the exchange.
+</ResponseField>
+
+<ResponseField name="tradingsymbol" type="string">
+  ISIN of the mutual fund.
+</ResponseField>
+
+<ResponseField name="fund" type="string">
+  Full name of the mutual fund.
+</ResponseField>
+
+<ResponseField name="status" type="string | null">
+  Current order status: `COMPLETE`, `REJECTED`, `CANCELLED`, `OPEN`, or other exchange-defined values.
+</ResponseField>
+
+<ResponseField name="status_message" type="string | null">
+  Human-readable status description. Failed orders include a rejection reason.
+</ResponseField>
+
+<ResponseField name="transaction_type" type="string">
+  `BUY` or `SELL`.
+</ResponseField>
+
+<ResponseField name="variety" type="string">
+  Order variety: `regular` (lump-sum) or `sip`.
+</ResponseField>
+
+<ResponseField name="amount" type="number">
+  Purchase amount in rupees (for BUY orders).
+</ResponseField>
+
+<ResponseField name="quantity" type="number">
+  Number of units allotted or sold.
+</ResponseField>
+
+<ResponseField name="price" type="number">
+  Order price.
+</ResponseField>
+
+<ResponseField name="average_price" type="number">
+  Allotted or redeemed NAV price.
+</ResponseField>
+
+<ResponseField name="last_price" type="number">
+  Most recent available NAV.
+</ResponseField>
+
+<ResponseField name="last_price_date" type="string">
+  Date for which the last NAV is available.
+</ResponseField>
+
+<ResponseField name="folio" type="string | null">
+  AMC-generated folio number for completed purchase orders.
+</ResponseField>
+
+<ResponseField name="purchase_type" type="string | null">
+  `FRESH` or `ADDITIONAL` for BUY orders; `null` for SELL orders.
+</ResponseField>
+
+<ResponseField name="order_timestamp" type="Date">
+  When the order was registered by the API.
+</ResponseField>
+
+<ResponseField name="exchange_timestamp" type="Date">
+  When the exchange received the order.
+</ResponseField>
+
+<ResponseField name="settlement_id" type="string">
+  Exchange settlement ID.
+</ResponseField>
+
+<ResponseField name="placed_by" type="string">
+  ID of the user who placed the order.
+</ResponseField>
+
+<ResponseField name="tag" type="any">
+  Optional tag supplied at order placement.
+</ResponseField>
+
+---
+
+## placeMFOrder
+
+Place a lump-sum mutual fund purchase or redemption order.
+
+```typescript
+// Buy ₹5,000 worth of a fund
+const { order_id } = await kc.placeMFOrder({
+  tradingsymbol: 'INF846K01DP8', // ISIN
+  transaction_type: 'BUY',
+  amount: 5000,
+  tag: 'monthly-invest',
+});
+
+// Redeem 100 units
+const { order_id: redeemId } = await kc.placeMFOrder({
+  tradingsymbol: 'INF846K01DP8',
+  transaction_type: 'SELL',
+  quantity: 100,
+});
+```
+
+Returns `Promise<{ order_id: number }>`.
+
+<ParamField body="tradingsymbol" type="string" required>
+  ISIN of the mutual fund. Obtain it from `getMFInstruments()`.
+</ParamField>
+
+<ParamField body="transaction_type" type="string" required>
+  `BUY` or `SELL`.
+</ParamField>
+
+<ParamField body="amount" type="number">
+  Amount in rupees to invest. Applicable for BUY orders only.
+</ParamField>
+
+<ParamField body="quantity" type="number">
+  Number of units to redeem. Applicable for SELL orders only.
+</ParamField>
+
+<ParamField body="tag" type="string">
+  Optional alphanumeric identifier tag (max 20 chars).
+</ParamField>
+
+---
+
+## cancelMFOrder
+
+Cancel an open mutual fund order.
+
+```typescript
+const { order_id } = await kc.cancelMFOrder('123456789');
+console.log('Cancelled order:', order_id);
+```
+
+Returns `Promise<{ order_id: string }>`.
+
+---
+
+## getMFSIPS
+
+Retrieve SIPs. Pass a `sip_id` to fetch a single SIP; omit it to retrieve all active and paused SIPs.
+
+```typescript
+// All SIPs
+const sips = await kc.getMFSIPS();
+
+// Single SIP
+const sip = await kc.getMFSIPS('987654321');
+```
+
+Returns `Promise<MFSIP | MFSIP[]>`.
+
+Key fields on `MFSIP`:
+
+<ResponseField name="sip_id" type="string">
+  Unique SIP identifier.
+</ResponseField>
+
+<ResponseField name="tradingsymbol" type="string">
+  ISIN of the fund.
+</ResponseField>
+
+<ResponseField name="fund" type="string">
+  Full fund name.
+</ResponseField>
+
+<ResponseField name="dividend_type" type="string">
+  `growth` or `payout`.
+</ResponseField>
+
+<ResponseField name="transaction_type" type="string">
+  Always `BUY` for SIPs.
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  `ACTIVE`, `PAUSED`, or `CANCELLED`.
+</ResponseField>
+
+<ResponseField name="frequency" type="string">
+  Trigger frequency: `weekly`, `monthly`, or `quarterly`.
+</ResponseField>
+
+<ResponseField name="instalment_amount" type="number">
+  Amount invested per instalment.
+</ResponseField>
+
+<ResponseField name="instalments" type="number">
+  Total configured instalments. `-1` means active until cancelled.
+</ResponseField>
+
+<ResponseField name="pending_instalments" type="number">
+  Remaining instalments. `-1` for open-ended SIPs.
+</ResponseField>
+
+<ResponseField name="completed_instalments" type="number">
+  Number of instalments already executed.
+</ResponseField>
+
+<ResponseField name="instalment_day" type="number">
+  Day of the month on which monthly SIP orders trigger (0 for non-monthly).
+</ResponseField>
+
+<ResponseField name="next_instalment" type="string">
+  Date of the next scheduled instalment.
+</ResponseField>
+
+<ResponseField name="last_instalment" type="Date">
+  Date on which the last instalment was triggered.
+</ResponseField>
+
+<ResponseField name="created" type="Date">
+  Date on which the SIP was registered.
+</ResponseField>
+
+<ResponseField name="tag" type="string">
+  Optional identification tag.
+</ResponseField>
+
+---
+
+## placeMFSIP
+
+Create a new Systematic Investment Plan.
+
+```typescript
+const { sip_id } = await kc.placeMFSIP({
+  tradingsymbol: 'INF846K01DP8',
+  amount: 2000,
+  instalments: 12,
+  frequency: 'monthly',
+  instalment_day: '5',
+  initial_amount: 2000,
+  tag: 'retirement-sip',
+});
+console.log('SIP created:', sip_id);
+```
+
+Returns `Promise<{ sip_id: number }>`.
+
+<ParamField body="tradingsymbol" type="string" required>
+  ISIN of the mutual fund.
+</ParamField>
+
+<ParamField body="amount" type="number" required>
+  Amount in rupees to invest per instalment.
+</ParamField>
+
+<ParamField body="instalments" type="number" required>
+  Number of instalments to trigger. Pass `-1` to continue until you explicitly cancel the SIP.
+</ParamField>
+
+<ParamField body="frequency" type="string" required>
+  Trigger frequency: `weekly`, `monthly`, or `quarterly`.
+</ParamField>
+
+<ParamField body="initial_amount" type="number">
+  Amount to invest immediately before the SIP schedule begins.
+</ParamField>
+
+<ParamField body="instalment_day" type="string">
+  Day of the month to trigger the order when `frequency` is `monthly`. Allowed
+  values: `1`, `5`, `10`, `15`, `20`, `25`.
+</ParamField>
+
+<ParamField body="tag" type="string">
+  Optional alphanumeric tag (max 20 chars).
+</ParamField>
+
+---
+
+## modifyMFSIP
+
+Modify an existing SIP's schedule, instalment count, or status.
+
+```typescript
+// Pause a SIP
+await kc.modifyMFSIP('987654321', { status: 'paused' });
+
+// Change frequency and instalment count
+await kc.modifyMFSIP('987654321', {
+  frequency: 'quarterly',
+  instalments: -1,
+  instalment_day: '1',
+});
+```
+
+Returns `Promise<{ sip_id: number }>`.
+
+<ParamField body="sip_id" type="string" required>
+  ID of the SIP to modify.
+</ParamField>
+
+<ParamField body="instalments" type="number">
+  New instalment count. `-1` for open-ended.
+</ParamField>
+
+<ParamField body="frequency" type="string">
+  New frequency: `weekly`, `monthly`, or `quarterly`.
+</ParamField>
+
+<ParamField body="instalment_day" type="string">
+  New day-of-month for monthly SIPs.
+</ParamField>
+
+<ParamField body="status" type="string">
+  `active` to resume a paused SIP, or `paused` to pause an active SIP.
+</ParamField>
+
+---
+
+## cancelMFSIP
+
+Cancel an active SIP permanently.
+
+```typescript
+const { sip_id } = await kc.cancelMFSIP('987654321');
+console.log('Cancelled SIP:', sip_id);
+```
+
+Returns `Promise<{ sip_id: string }>`.
+
+---
+
+## getMFHoldings
+
+Retrieve all mutual fund units currently held in your account.
+
+```typescript
+const holdings = await kc.getMFHoldings();
+holdings.forEach((h) => console.log(h.fund, h.quantity, h.pnl));
+```
+
+Returns `Promise<MFHolding[]>`.
+
+<ResponseField name="tradingsymbol" type="string">
+  ISIN of the fund.
+</ResponseField>
+
+<ResponseField name="fund" type="string">
+  Full name of the fund.
+</ResponseField>
+
+<ResponseField name="folio" type="string | null">
+  AMC-generated folio number. `null` for pending orders.
+</ResponseField>
+
+<ResponseField name="quantity" type="number">
+  Units available in the holding.
+</ResponseField>
+
+<ResponseField name="pledged_quantity" type="number">
+  Units pledged as collateral.
+</ResponseField>
+
+<ResponseField name="average_price" type="number">
+  NAV price at which the units were acquired (BUY) or sold (SELL).
+</ResponseField>
+
+<ResponseField name="last_price" type="number">
+  Most recent NAV price.
+</ResponseField>
+
+<ResponseField name="last_price_date" type="string">
+  Date for which the last NAV is available.
+</ResponseField>
+
+<ResponseField name="pnl" type="number">
+  Net returns on the holding based on the latest NAV.
+</ResponseField>
+
+---
+
+## getMFInstruments
+
+Retrieve the full mutual fund instruments master — all funds available for purchase or redemption.
+
+```typescript
+const instruments = await kc.getMFInstruments();
+const debtFunds = instruments.filter((i) => i.scheme_type === 'debt');
+```
+
+Returns `Promise<MFInstrument[]>`.
+
+<ResponseField name="tradingsymbol" type="string">
+  ISIN of the fund (use this as `tradingsymbol` when placing orders).
+</ResponseField>
+
+<ResponseField name="amc" type="string">
+  AMC code as assigned by the exchange.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Full fund name.
+</ResponseField>
+
+<ResponseField name="purchase_allowed" type="boolean">
+  Whether you can currently place a BUY order for this fund.
+</ResponseField>
+
+<ResponseField name="redemption_allowed" type="boolean">
+  Whether you can currently place a SELL order for this fund.
+</ResponseField>
+
+<ResponseField name="minimum_purchase_amount" type="number">
+  Minimum investment amount for the first purchase.
+</ResponseField>
+
+<ResponseField name="purchase_amount_multiplier" type="number">
+  Purchase amounts must be a multiple of this value.
+</ResponseField>
+
+<ResponseField name="minimum_additional_purchase_amount" type="number">
+  Minimum additional investment amount after the first purchase.
+</ResponseField>
+
+<ResponseField name="minimum_redemption_quantity" type="number">
+  Minimum units that must be redeemed in a single order.
+</ResponseField>
+
+<ResponseField name="redemption_quantity_multiplier" type="number">
+  Redemption quantities must be a multiple of this value.
+</ResponseField>
+
+<ResponseField name="dividend_type" type="string">
+  `growth` or `payout`.
+</ResponseField>
+
+<ResponseField name="scheme_type" type="string">
+  `equity`, `debt`, or `elss`.
+</ResponseField>
+
+<ResponseField name="plan" type="string">
+  `direct` or `regular`.
+</ResponseField>
+
+<ResponseField name="settlement_type" type="string">
+  Settlement cycle of the fund: `T1`, `T2`, etc.
+</ResponseField>
+
+<ResponseField name="last_price" type="number">
+  Most recent NAV price.
+</ResponseField>
+
+<ResponseField name="last_price_date" type="Date">
+  Date of the most recent NAV.
+</ResponseField>

@@ -1,81 +1,160 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
-icon: 'rocket'
+title: "Get started with kiteconnect-ts"
+description: "Install kiteconnect-ts, complete the Kite Connect OAuth flow, and make your first typed API call and WebSocket connection in minutes."
 ---
 
-## Get started in three steps
+This guide walks you through installing kiteconnect-ts, authenticating with the Kite Connect API, and making your first API call. By the end you will have a working session and know how to stream live market ticks using `KiteTicker`.
 
-Get your documentation site running locally and make your first customization.
+## KiteConnect quickstart
 
-### Step 1: Set up your local environment
+<Steps>
+  <Step title="Install the package">
+    Add `kiteconnect-ts` to your Node.js project using your preferred package manager.
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    <CodeGroup>
+    ```bash npm
+    npm install kiteconnect-ts
+    ```
+    ```bash yarn
+    yarn add kiteconnect-ts
+    ```
+    ```bash pnpm
+    pnpm add kiteconnect-ts
+    ```
+    </CodeGroup>
+  </Step>
 
-### Step 2: Deploy your changes
+  <Step title="Initialize KiteConnect">
+    Import the `KiteConnect` class and create an instance with your API key. You can get your API key from the [Kite Connect developer portal](https://developers.kite.trade/).
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    ```typescript
+    import { KiteConnect } from 'kiteconnect-ts';
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    const kc = new KiteConnect({
+      api_key: 'YOUR_API_KEY',
+    });
+    ```
+  </Step>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Get the login URL">
+    Generate the login URL and redirect your user to it. After a successful login, Zerodha redirects the user back to your registered redirect URL with a `request_token` in the query parameters.
 
-### Step 3: Go live
+    ```typescript
+    const loginUrl = kc.getLoginURL();
+    console.log('Redirect user to:', loginUrl);
+    // https://kite.zerodha.com/connect/login?api_key=YOUR_API_KEY&v=3
+    ```
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    <Info>
+      You configure the redirect URL in the Kite Connect developer portal when you create your app. Your server must be listening at that URL to receive the `request_token` after login.
+    </Info>
+  </Step>
+
+  <Step title="Generate a session">
+    Once your server receives the `request_token` from the redirect callback, exchange it for an `access_token` using `generateSession()`. This call also sets the access token on the `kc` instance automatically.
+
+    ```typescript
+    try {
+      const session = await kc.generateSession(
+        'request_token_from_callback',
+        'YOUR_API_SECRET'
+      );
+
+      console.log('Access token:', session.access_token);
+      console.log('User:', session.user_name);
+    } catch (error) {
+      console.error('Session generation failed:', error);
+      process.exit(1);
+    }
+    ```
+
+    <Warning>
+      Your `api_secret` must never be exposed to the browser or included in client-side code. Always call `generateSession()` from your server.
+    </Warning>
+  </Step>
+
+  <Step title="Make your first API call">
+    With the session established, call any of the typed API methods. The `getProfile()` call returns a fully-typed `UserProfile` object, and `getMargins()` returns typed `UserMargin` data for the requested segment.
+
+    ```typescript
+    // Fetch user profile
+    const profile = await kc.getProfile();
+    console.log('Logged in as:', profile.user_name);
+    console.log('Exchanges:', profile.exchanges);
+
+    // Fetch equity margins
+    const margins = await kc.getMargins('equity');
+    console.log('Available cash:', margins.equity?.available.cash);
+    console.log('Net margin:', margins.equity?.net);
+    ```
+  </Step>
+</Steps>
+
+## KiteTicker quickstart
+
+`KiteTicker` connects to Zerodha's WebSocket endpoint and streams real-time market ticks. You need a valid `access_token` before connecting.
+
+<Steps>
+  <Step title="Initialize KiteTicker">
+    Import `KiteTicker` and create an instance with your API key and access token.
+
+    ```typescript
+    import { KiteTicker, Tick } from 'kiteconnect-ts';
+
+    const ticker = new KiteTicker({
+      api_key: 'YOUR_API_KEY',
+      access_token: 'YOUR_ACCESS_TOKEN',
+    });
+    ```
+  </Step>
+
+  <Step title="Register event handlers">
+    Register handlers for the `ticks` and `connect` events before calling `connect()`. The `connect` event fires once the WebSocket connection is established — subscribe to instruments from inside this handler.
+
+    ```typescript
+    ticker.on('ticks', (ticks: Tick[]) => {
+      console.log('Received ticks:', ticks);
+    });
+
+    ticker.on('connect', () => {
+      // Instrument tokens to subscribe to (e.g. RELIANCE on NSE)
+      const instruments = [738561];
+      ticker.subscribe(instruments);
+      ticker.setMode(ticker.modeFull, instruments);
+    });
+
+    ticker.on('disconnect', (error: Error) => {
+      console.log('Disconnected:', error.message);
+    });
+    ```
+  </Step>
+
+  <Step title="Connect">
+    Call `connect()` to open the WebSocket connection. The client handles the initial handshake and will begin emitting `ticks` events once subscribed instruments start sending data.
+
+    ```typescript
+    ticker.connect();
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  `KiteTicker` enables auto-reconnection by default using an exponential backoff algorithm. You can configure the maximum number of retries and the maximum delay interval with `ticker.autoReconnect(true, maxTries, maxDelay)`. See [KiteTicker overview](/kiteticker/overview) for details.
+</Tip>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Authentication" icon="key" href="/authentication">
+    Learn how to persist your access token, handle expiry, and implement logout.
+  </Card>
+  <Card title="Place orders" icon="cart-shopping" href="/kiteconnect/orders">
+    Place, modify, and cancel equity and derivative orders.
+  </Card>
+  <Card title="Market data" icon="chart-line" href="/kiteconnect/market-data">
+    Fetch live quotes, OHLC, LTP, and historical candle data.
+  </Card>
+  <Card title="WebSocket events" icon="bolt" href="/kiteticker/events">
+    Handle all ticker events including ticks, reconnect, and order updates.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

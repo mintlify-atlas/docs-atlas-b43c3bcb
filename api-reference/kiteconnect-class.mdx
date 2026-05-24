@@ -1,0 +1,1027 @@
+---
+title: "KiteConnect class method reference"
+description: "Complete KiteConnect method reference covering session management, order placement, portfolio access, market data, mutual funds, GTT triggers, and postback validation."
+---
+
+`KiteConnect` is the primary HTTP API client. Instantiate it once per `api_key` and reuse it across your application. Every method returns a `Promise`, so you can use `async/await` or `.then()/.catch()`. The client automatically handles authentication headers, URL encoding, response parsing, and datetime conversion.
+
+```typescript
+import { KiteConnect } from 'kiteconnect-ts';
+
+const kc = new KiteConnect({ api_key: 'YOUR_API_KEY' });
+```
+
+---
+
+## Session methods
+
+### generateSession()
+
+```typescript
+generateSession(request_token: string, api_secret: string): Promise<SessionData>
+```
+
+Exchanges the one-time `request_token` obtained from the login redirect for an `access_token`. The client automatically sets the returned token as the active access token. The response also contains user metadata.
+
+<ParamField path="request_token" type="string" required>
+  The token present in the `?request_token=` query parameter after a successful login redirect.
+</ParamField>
+
+<ParamField path="api_secret" type="string" required>
+  The API secret issued alongside your `api_key`. Never expose this in client-side code.
+</ParamField>
+
+```typescript
+const session = await kc.generateSession('request_token_here', 'api_secret_here');
+console.log(session.access_token);
+```
+
+---
+
+### invalidateAccessToken()
+
+```typescript
+invalidateAccessToken(access_token?: string): Promise<boolean>
+```
+
+Kills the current session by deleting the `access_token` on the server. Accepts an optional token to invalidate a specific session rather than the active one.
+
+<ParamField path="access_token" type="string">
+  Token to invalidate. Defaults to the currently active token.
+</ParamField>
+
+```typescript
+await kc.invalidateAccessToken();
+```
+
+---
+
+### renewAccessToken()
+
+```typescript
+renewAccessToken(refresh_token: string, api_secret: string): Promise<SessionData>
+```
+
+Renews the `access_token` using a long-lived `refresh_token`. The new access token is automatically set as the active token.
+
+<ParamField path="refresh_token" type="string" required>
+  Refresh token obtained from a previous `generateSession()` response.
+</ParamField>
+
+<ParamField path="api_secret" type="string" required>
+  Your API secret.
+</ParamField>
+
+```typescript
+const session = await kc.renewAccessToken('refresh_token_here', 'api_secret_here');
+```
+
+---
+
+### invalidateRefreshToken()
+
+```typescript
+invalidateRefreshToken(refresh_token: string): Promise<boolean>
+```
+
+Permanently invalidates a refresh token so it can no longer be used to obtain new access tokens.
+
+<ParamField path="refresh_token" type="string" required>
+  The refresh token to invalidate.
+</ParamField>
+
+```typescript
+await kc.invalidateRefreshToken('refresh_token_here');
+```
+
+---
+
+### getLoginURL()
+
+```typescript
+getLoginURL(): string
+```
+
+Returns the URL to which you should redirect users to begin the Kite Connect OAuth login flow. The URL embeds your `api_key` and the API version.
+
+```typescript
+const loginUrl = kc.getLoginURL();
+// Redirect the user to loginUrl
+```
+
+---
+
+### setAccessToken()
+
+```typescript
+setAccessToken(access_token: string): void
+```
+
+Sets the active access token on the client instance. Use this if you have a persisted token and want to skip `generateSession()`.
+
+<ParamField path="access_token" type="string" required>
+  A valid access token obtained from a previous login session.
+</ParamField>
+
+```typescript
+kc.setAccessToken(process.env.KITE_ACCESS_TOKEN!);
+```
+
+---
+
+### setSessionExpiryHook()
+
+```typescript
+setSessionExpiryHook(cb: Function): void
+```
+
+Registers a callback that fires whenever the API returns a `TokenException`. Use this to log the user out, clear stored tokens, or initiate a fresh login without wrapping every API call in a try/catch.
+
+<ParamField path="cb" type="Function" required>
+  A no-argument callback invoked on token expiry.
+</ParamField>
+
+```typescript
+kc.setSessionExpiryHook(() => {
+  console.warn('Session expired — redirecting to login');
+  redirectToLogin();
+});
+```
+
+---
+
+### getProfile()
+
+```typescript
+getProfile(): Promise<UserProfile>
+```
+
+Returns the authenticated user's profile details including name, email, enabled exchanges, and products.
+
+```typescript
+const profile = await kc.getProfile();
+console.log(profile.user_id, profile.exchanges);
+```
+
+---
+
+### getMargins()
+
+```typescript
+getMargins(segment?: 'equity' | 'commodity'): Promise<{
+  equity?: UserMargin;
+  commodity?: UserMargin;
+}>
+```
+
+Returns account balance and cash margin details. When `segment` is provided, only that segment's `UserMargin` is returned; without it, both segments are returned.
+
+<ParamField path="segment" type="'equity' | 'commodity'">
+  Trading segment to filter by. Omit to fetch both segments.
+</ParamField>
+
+```typescript
+const margins = await kc.getMargins();
+console.log(margins.equity?.net);
+
+const equity = await kc.getMargins('equity');
+console.log(equity.equity?.available.cash);
+```
+
+---
+
+## Order methods
+
+### placeOrder()
+
+```typescript
+placeOrder(variety: Variety, params: PlaceOrderParams): Promise<{ order_id: string }>
+```
+
+Places a new order. Returns the exchange-assigned `order_id`.
+
+<ParamField path="variety" type="Variety" required>
+  Order variety: `regular`, `amo`, `co`, `bo`, `iceberg`, or `auction`.
+</ParamField>
+
+<ParamField path="params" type="PlaceOrderParams" required>
+  <Expandable title="PlaceOrderParams fields">
+    <ParamField body="exchange" type="Exchange" required>
+      Exchange: `NSE`, `BSE`, `NFO`, `CDS`, `BCD`, `BFO`, or `MCX`.
+    </ParamField>
+    <ParamField body="tradingsymbol" type="string" required>
+      Trading symbol of the instrument (e.g., `RELIANCE`, `INFY`).
+    </ParamField>
+    <ParamField body="transaction_type" type="TransactionType" required>
+      `BUY` or `SELL`.
+    </ParamField>
+    <ParamField body="quantity" type="number" required>
+      Order quantity.
+    </ParamField>
+    <ParamField body="product" type="ProductType" required>
+      Product code: `NRML`, `MIS`, `CNC`, `CO`, or `BO`.
+    </ParamField>
+    <ParamField body="order_type" type="OrderType" required>
+      Order type: `LIMIT`, `MARKET`, `SL`, or `SL-M`.
+    </ParamField>
+    <ParamField body="validity" type="Validity">
+      Order validity: `DAY`, `IOC`, or `TTL`.
+    </ParamField>
+    <ParamField body="price" type="number">
+      Limit price (required for `LIMIT` and `SL` orders).
+    </ParamField>
+    <ParamField body="trigger_price" type="number">
+      Trigger price (required for `SL`, `SL-M`, and `CO` orders).
+    </ParamField>
+    <ParamField body="disclosed_quantity" type="number">
+      Quantity to disclose in the public order book (equities only).
+    </ParamField>
+    <ParamField body="squareoff" type="number">
+      Square-off value (bracket orders only).
+    </ParamField>
+    <ParamField body="stoploss" type="number">
+      Stop-loss value (bracket orders only).
+    </ParamField>
+    <ParamField body="trailing_stoploss" type="number">
+      Trailing stop-loss value (bracket orders only).
+    </ParamField>
+    <ParamField body="validity_ttl" type="number">
+      Validity in minutes for `TTL` orders.
+    </ParamField>
+    <ParamField body="iceberg_legs" type="number">
+      Total number of legs for iceberg orders.
+    </ParamField>
+    <ParamField body="iceberg_quantity" type="number">
+      Quantity per iceberg leg.
+    </ParamField>
+    <ParamField body="auction_number" type="number">
+      Unique auction identifier (auction orders only).
+    </ParamField>
+    <ParamField body="tag" type="string">
+      Optional tag to identify the order (alphanumeric, max 20 chars).
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+```typescript
+const { order_id } = await kc.placeOrder('regular', {
+  exchange: 'NSE',
+  tradingsymbol: 'INFY',
+  transaction_type: 'BUY',
+  quantity: 1,
+  product: 'CNC',
+  order_type: 'MARKET',
+});
+console.log('Placed order:', order_id);
+```
+
+---
+
+### modifyOrder()
+
+```typescript
+modifyOrder(
+  variety: Variety,
+  order_id: string,
+  params: {
+    quantity?: number;
+    price?: number;
+    order_type?: OrderType;
+    validity?: Validity;
+    disclosed_quantity?: number;
+    trigger_price?: number;
+    parent_order_id?: string;
+  }
+): Promise<{ order_id: string }>
+```
+
+Modifies an open order. Only the fields you provide are updated.
+
+<ParamField path="variety" type="Variety" required>
+  Variety of the order being modified.
+</ParamField>
+
+<ParamField path="order_id" type="string" required>
+  ID of the order to modify.
+</ParamField>
+
+```typescript
+await kc.modifyOrder('regular', '220818000000001', {
+  quantity: 5,
+  price: 1500.5,
+});
+```
+
+---
+
+### cancelOrder()
+
+```typescript
+cancelOrder(
+  variety: Variety,
+  order_id: string,
+  params?: { parent_order_id?: string }
+): Promise<{ order_id: string }>
+```
+
+Cancels an open order. For multi-leg orders (CO), pass the `parent_order_id` of the first leg.
+
+<ParamField path="variety" type="Variety" required>
+  Variety of the order to cancel.
+</ParamField>
+
+<ParamField path="order_id" type="string" required>
+  ID of the order to cancel.
+</ParamField>
+
+```typescript
+await kc.cancelOrder('regular', '220818000000001');
+```
+
+---
+
+### exitOrder()
+
+```typescript
+exitOrder(
+  variety: Variety,
+  order_id: string,
+  params?: { parent_order_id?: string }
+): Promise<{ order_id: string }>
+```
+
+Exits a bracket or cover order. Internally delegates to `cancelOrder()`.
+
+```typescript
+await kc.exitOrder('co', '220818000000002', {
+  parent_order_id: '220818000000001',
+});
+```
+
+---
+
+### getOrders()
+
+```typescript
+getOrders(): Promise<Order[]>
+```
+
+Returns the list of all orders placed for the current day.
+
+```typescript
+const orders = await kc.getOrders();
+```
+
+---
+
+### getOrderHistory()
+
+```typescript
+getOrderHistory(order_id: string): Promise<Order[]>
+```
+
+Returns the state history for a specific order — one `Order` object per state transition.
+
+<ParamField path="order_id" type="string" required>
+  ID of the order whose history you want to retrieve.
+</ParamField>
+
+```typescript
+const history = await kc.getOrderHistory('220818000000001');
+```
+
+---
+
+### getTrades()
+
+```typescript
+getTrades(): Promise<Trade[]>
+```
+
+Returns all trades executed across all orders for the current day.
+
+```typescript
+const trades = await kc.getTrades();
+```
+
+---
+
+### getOrderTrades()
+
+```typescript
+getOrderTrades(order_id: string): Promise<Trade[]>
+```
+
+Returns the individual fill records (trades) for a specific order. An order can be partially filled in multiple tranches.
+
+<ParamField path="order_id" type="string" required>
+  ID of the order whose trades you want to retrieve.
+</ParamField>
+
+```typescript
+const trades = await kc.getOrderTrades('220818000000001');
+```
+
+---
+
+### orderMargins()
+
+```typescript
+orderMargins(orders: MarginOrder[]): Promise<Margin[]>
+orderMargins(orders: MarginOrder[], mode: 'compact'): Promise<CompactMargin[]>
+```
+
+Calculates required margin for one or more hypothetical orders before placement. Passing `'compact'` as `mode` returns only the `total` margin without a breakdown.
+
+<ParamField path="orders" type="MarginOrder[]" required>
+  Array of order objects to calculate margin for.
+</ParamField>
+
+<ParamField path="mode" type="'compact'">
+  Pass `'compact'` to receive `CompactMargin[]` with only the total margin.
+</ParamField>
+
+```typescript
+const margins = await kc.orderMargins([
+  {
+    exchange: 'NSE',
+    tradingsymbol: 'INFY',
+    transaction_type: 'BUY',
+    variety: 'regular',
+    product: 'MIS',
+    order_type: 'MARKET',
+    quantity: 10,
+  },
+]);
+console.log(margins[0]?.total);
+```
+
+---
+
+### orderBasketMargins()
+
+```typescript
+orderBasketMargins(orders: MarginOrder[]): Promise<{ initial: Margin; final: Margin; orders: Margin[] }>
+orderBasketMargins(orders: MarginOrder[], consider_positions: boolean): Promise<{ initial: Margin; final: Margin; orders: Margin[] }>
+orderBasketMargins(orders: MarginOrder[], consider_positions: boolean, mode: 'compact'): Promise<{ initial: CompactMargin; final: CompactMargin; orders: CompactMargin[] }>
+```
+
+Calculates basket margin for a collection of orders, accounting for netting effects. Returns `initial` (before netting) and `final` (after netting) margins along with per-order breakdown.
+
+<ParamField path="orders" type="MarginOrder[]" required>
+  Array of orders in the basket.
+</ParamField>
+
+<ParamField path="consider_positions" type="boolean" default="true">
+  Whether to factor in existing open positions when computing net margin.
+</ParamField>
+
+```typescript
+const basket = await kc.orderBasketMargins(orders, true);
+console.log('Net margin required:', basket.final.total);
+```
+
+---
+
+## Portfolio methods
+
+### getHoldings()
+
+```typescript
+getHoldings(): Promise<PortfolioHolding[]>
+```
+
+Returns the long-term equity holdings in the user's DEMAT account.
+
+```typescript
+const holdings = await kc.getHoldings();
+```
+
+---
+
+### getPositions()
+
+```typescript
+getPositions(): Promise<{ net: Position[]; day: Position[] }>
+```
+
+Returns open positions split into `net` (overnight + intraday) and `day` (intraday only) arrays.
+
+```typescript
+const { net, day } = await kc.getPositions();
+```
+
+---
+
+### convertPosition()
+
+```typescript
+convertPosition(params: ConvertPositionParams): Promise<boolean>
+```
+
+Converts an open position from one product type to another (e.g., `MIS` to `CNC`).
+
+<ParamField path="params" type="ConvertPositionParams" required>
+  <Expandable title="ConvertPositionParams fields">
+    <ParamField body="exchange" type="Exchange" required>Exchange of the instrument.</ParamField>
+    <ParamField body="tradingsymbol" type="string" required>Trading symbol.</ParamField>
+    <ParamField body="transaction_type" type="TransactionType" required>`BUY` or `SELL`.</ParamField>
+    <ParamField body="position_type" type="'overnight' | 'day'" required>Position type to convert.</ParamField>
+    <ParamField body="quantity" type="string" required>Quantity to convert.</ParamField>
+    <ParamField body="old_product" type="ProductType" required>Current product code.</ParamField>
+    <ParamField body="new_product" type="ProductType" required>Target product code.</ParamField>
+  </Expandable>
+</ParamField>
+
+```typescript
+await kc.convertPosition({
+  exchange: 'NSE',
+  tradingsymbol: 'INFY',
+  transaction_type: 'BUY',
+  position_type: 'day',
+  quantity: '10',
+  old_product: 'MIS',
+  new_product: 'CNC',
+});
+```
+
+---
+
+### getAuctionInstruments()
+
+```typescript
+getAuctionInstruments(): Promise<any>
+```
+
+Returns the list of instruments available for auction trading from the user's holdings.
+
+```typescript
+const auctionInstruments = await kc.getAuctionInstruments();
+```
+
+---
+
+## Market data methods
+
+### getInstruments()
+
+```typescript
+getInstruments(exchange?: Exchange[]): Promise<Instrument[]>
+```
+
+Returns the full list of tradable instruments. When `exchange` is provided, only instruments on those exchanges are returned. The response can be several hundred kilobytes in size.
+
+<ParamField path="exchange" type="Exchange[]">
+  Optional array of exchanges to filter by: `NSE`, `BSE`, `NFO`, `CDS`, `BCD`, `BFO`, `MCX`.
+</ParamField>
+
+```typescript
+// All instruments
+const all = await kc.getInstruments();
+
+// NSE only
+const nse = await kc.getInstruments(['NSE']);
+```
+
+---
+
+### getQuote()
+
+```typescript
+getQuote(instruments: string | string[]): Promise<Record<string, Quote>>
+```
+
+Returns full market depth and quote data for one or more instruments. Instruments are specified as `EXCHANGE:TRADINGSYMBOL` strings.
+
+<ParamField path="instruments" type="string | string[]" required>
+  A single instrument string or an array, e.g., `"NSE:INFY"` or `["NSE:RELIANCE", "BSE:SENSEX"]`.
+</ParamField>
+
+```typescript
+const quotes = await kc.getQuote(['NSE:INFY', 'NSE:RELIANCE']);
+console.log(quotes['NSE:INFY']?.last_price);
+```
+
+---
+
+### getOHLC()
+
+```typescript
+getOHLC(instruments: string | string[]): Promise<Record<string, {
+  instrument_token: number;
+  last_price: number;
+  ohlc: { open: number; high: number; low: number; close: number };
+}>>
+```
+
+Returns OHLC and last traded price for one or more instruments without market depth.
+
+```typescript
+const ohlc = await kc.getOHLC('NSE:INFY');
+console.log(ohlc['NSE:INFY']?.ohlc.close);
+```
+
+---
+
+### getLTP()
+
+```typescript
+getLTP(instruments: string | string[]): Promise<Record<string, {
+  instrument_token: number;
+  last_price: number;
+}>>
+```
+
+Returns only the last traded price for one or more instruments. This is the lightest market data call.
+
+```typescript
+const ltp = await kc.getLTP(['NSE:INFY', 'NSE:RELIANCE']);
+```
+
+---
+
+### getHistoricalData()
+
+```typescript
+getHistoricalData(
+  instrument_token: string,
+  interval: 'minute' | 'day' | '3minute' | '5minute' | '10minute' | '15minute' | '30minute' | '60minute',
+  from_date: string | Date,
+  to_date: string | Date,
+  continuous?: boolean,
+  oi?: boolean
+): Promise<{
+  date: Date;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+  oi?: number;
+}>
+```
+
+Returns OHLCV candles for an instrument over the given date range and interval. Dates can be `Date` objects or strings in `'yyyy-mm-dd HH:MM:SS'` format.
+
+<ParamField path="instrument_token" type="string" required>
+  Numeric instrument token from `getInstruments()`.
+</ParamField>
+
+<ParamField path="interval" type="string" required>
+  Candle interval: `minute`, `day`, `3minute`, `5minute`, `10minute`, `15minute`, `30minute`, or `60minute`.
+</ParamField>
+
+<ParamField path="from_date" type="string | Date" required>
+  Start of the date range.
+</ParamField>
+
+<ParamField path="to_date" type="string | Date" required>
+  End of the date range.
+</ParamField>
+
+<ParamField path="continuous" type="boolean" default="false">
+  Set to `true` to get continuous data for futures and options.
+</ParamField>
+
+<ParamField path="oi" type="boolean" default="false">
+  Set to `true` to include open interest data for F&O instruments.
+</ParamField>
+
+```typescript
+const candles = await kc.getHistoricalData(
+  '408065',
+  'day',
+  '2024-01-01 00:00:00',
+  '2024-01-31 23:59:59'
+);
+candles.forEach(c => console.log(c.date, c.close));
+```
+
+---
+
+## Mutual funds methods
+
+### getMFOrders()
+
+```typescript
+getMFOrders(order_id?: string): Promise<MFOrder | MFOrder[]>
+```
+
+Returns mutual fund orders for the day. When `order_id` is provided, returns the single matching `MFOrder`; otherwise returns all orders as an array.
+
+```typescript
+const allOrders = await kc.getMFOrders();
+const oneOrder = await kc.getMFOrders('mf_order_id');
+```
+
+---
+
+### placeMFOrder()
+
+```typescript
+placeMFOrder(params: {
+  tradingsymbol: string;
+  transaction_type: TransactionType;
+  quantity?: number;
+  amount?: number;
+  tag?: string;
+}): Promise<{ order_id: number }>
+```
+
+Places a mutual fund buy or sell order.
+
+<ParamField path="tradingsymbol" type="string" required>
+  ISIN of the fund.
+</ParamField>
+
+<ParamField path="transaction_type" type="TransactionType" required>
+  `BUY` or `SELL`.
+</ParamField>
+
+<ParamField path="quantity" type="number">
+  Quantity to sell. Applicable for `SELL` orders only.
+</ParamField>
+
+<ParamField path="amount" type="number">
+  Amount in rupees to invest. Applicable for `BUY` orders only.
+</ParamField>
+
+```typescript
+const { order_id } = await kc.placeMFOrder({
+  tradingsymbol: 'INF209K01YY8',
+  transaction_type: 'BUY',
+  amount: 5000,
+});
+```
+
+---
+
+### cancelMFOrder()
+
+```typescript
+cancelMFOrder(order_id: string): Promise<{ order_id: string }>
+```
+
+Cancels a pending mutual fund order.
+
+```typescript
+await kc.cancelMFOrder('mf_order_id');
+```
+
+---
+
+### getMFSIPS()
+
+```typescript
+getMFSIPS(sip_id?: string): Promise<MFSIP | MFSIP[]>
+```
+
+Returns active and paused SIPs. When `sip_id` is provided, returns the single matching `MFSIP`.
+
+```typescript
+const sips = await kc.getMFSIPS();
+```
+
+---
+
+### placeMFSIP()
+
+```typescript
+placeMFSIP(params: {
+  tradingsymbol: string;
+  amount: number;
+  instalments: number;
+  frequency: 'weekly' | 'monthly' | 'quarterly';
+  initial_amount?: number;
+  instalment_day?: string;
+  tag?: string;
+}): Promise<{ sip_id: number }>
+```
+
+Creates a new systematic investment plan.
+
+<ParamField path="tradingsymbol" type="string" required>ISIN of the fund.</ParamField>
+<ParamField path="amount" type="number" required>Amount per instalment in rupees.</ParamField>
+<ParamField path="instalments" type="number" required>Number of instalments. Pass `-1` for an indefinite SIP.</ParamField>
+<ParamField path="frequency" type="'weekly' | 'monthly' | 'quarterly'" required>Trigger frequency.</ParamField>
+<ParamField path="instalment_day" type="string">Day of month (1, 5, 10, 15, 20, 25) for monthly frequency.</ParamField>
+
+```typescript
+const { sip_id } = await kc.placeMFSIP({
+  tradingsymbol: 'INF209K01YY8',
+  amount: 1000,
+  instalments: 12,
+  frequency: 'monthly',
+  instalment_day: '5',
+});
+```
+
+---
+
+### modifyMFSIP()
+
+```typescript
+modifyMFSIP(
+  sip_id: string,
+  params: {
+    instalments?: number;
+    frequency?: 'weekly' | 'monthly' | 'quarterly';
+    instalment_day?: string;
+    status?: 'active' | 'paused';
+  }
+): Promise<{ sip_id: number }>
+```
+
+Modifies an existing SIP. You can pause it, resume it, or change its instalment schedule.
+
+```typescript
+await kc.modifyMFSIP('sip_id', { status: 'paused' });
+```
+
+---
+
+### cancelMFSIP()
+
+```typescript
+cancelMFSIP(sip_id: string): Promise<{ sip_id: string }>
+```
+
+Permanently cancels a SIP.
+
+```typescript
+await kc.cancelMFSIP('sip_id');
+```
+
+---
+
+### getMFHoldings()
+
+```typescript
+getMFHoldings(): Promise<MFHolding[]>
+```
+
+Returns all mutual fund holdings in the user's account.
+
+```typescript
+const holdings = await kc.getMFHoldings();
+```
+
+---
+
+### getMFInstruments()
+
+```typescript
+getMFInstruments(): Promise<MFInstrument[]>
+```
+
+Returns the list of all mutual fund instruments available for trading.
+
+```typescript
+const mfInstruments = await kc.getMFInstruments();
+```
+
+---
+
+## GTT methods
+
+### getGTTs()
+
+```typescript
+getGTTs(): Promise<Trigger[]>
+```
+
+Returns all active Good Till Triggered orders.
+
+```typescript
+const triggers = await kc.getGTTs();
+```
+
+---
+
+### getGTT()
+
+```typescript
+getGTT(trigger_id: string): Promise<Trigger>
+```
+
+Returns details for a single GTT trigger.
+
+<ParamField path="trigger_id" type="string" required>
+  ID of the GTT trigger.
+</ParamField>
+
+```typescript
+const trigger = await kc.getGTT('trigger_id');
+```
+
+---
+
+### placeGTT()
+
+```typescript
+placeGTT(params: GTTParams): Promise<{ trigger_id: number }>
+```
+
+Creates a new GTT trigger. Use `GTT_TYPE_SINGLE` for a single trigger price, or `GTT_TYPE_OCO` (one-cancels-other) for two trigger prices with two orders.
+
+<ParamField path="params" type="GTTParams" required>
+  <Expandable title="GTTParams fields">
+    <ParamField body="trigger_type" type="TriggerType" required>`'single'` or `'two-leg'` (OCO).</ParamField>
+    <ParamField body="tradingsymbol" type="string" required>Trading symbol of the instrument.</ParamField>
+    <ParamField body="exchange" type="Exchange" required>Exchange of the instrument.</ParamField>
+    <ParamField body="trigger_values" type="number[]" required>One price for `single`, two prices for `two-leg`.</ParamField>
+    <ParamField body="last_price" type="number" required>Current last traded price of the instrument.</ParamField>
+    <ParamField body="orders" type="object[]" required>Array of order objects (transaction_type, quantity, product, order_type, price).</ParamField>
+  </Expandable>
+</ParamField>
+
+```typescript
+const { trigger_id } = await kc.placeGTT({
+  trigger_type: 'single',
+  tradingsymbol: 'INFY',
+  exchange: 'NSE',
+  trigger_values: [1400],
+  last_price: 1500,
+  orders: [{
+    transaction_type: 'SELL',
+    quantity: 10,
+    product: 'CNC',
+    order_type: 'LIMIT',
+    price: 1400,
+  }],
+});
+```
+
+---
+
+### modifyGTT()
+
+```typescript
+modifyGTT(trigger_id: string, params: GTTParams): Promise<{ trigger_id: number }>
+```
+
+Replaces an existing GTT trigger's condition and orders with new values.
+
+```typescript
+await kc.modifyGTT('trigger_id', updatedParams);
+```
+
+---
+
+### deleteGTT()
+
+```typescript
+deleteGTT(trigger_id: string): Promise<{ trigger_id: number }>
+```
+
+Deletes a GTT trigger.
+
+```typescript
+await kc.deleteGTT('trigger_id');
+```
+
+---
+
+## Utility
+
+### validatePostback()
+
+```typescript
+validatePostback(
+  postback_data: {
+    order_id: string;
+    checksum: string;
+    order_timestamp: string;
+  },
+  api_secret: string
+): boolean
+```
+
+Validates the SHA-256 checksum of a postback payload received from Zerodha's servers. Returns `true` if the checksum matches, `false` otherwise. Throws an `Error` if required fields are missing.
+
+<ParamField path="postback_data" type="object" required>
+  The raw postback JSON object containing `order_id`, `checksum`, and `order_timestamp`.
+</ParamField>
+
+<ParamField path="api_secret" type="string" required>
+  Your API secret used to verify the HMAC signature.
+</ParamField>
+
+```typescript
+const isValid = kc.validatePostback(
+  {
+    order_id: '220818000000001',
+    order_timestamp: '2022-08-18 10:00:00',
+    checksum: 'sha256_checksum_from_payload',
+  },
+  process.env.KITE_API_SECRET!
+);
+
+if (!isValid) {
+  throw new Error('Postback checksum mismatch — possible tampering');
+}
+```
+
+<Warning>
+  Always validate postback payloads before acting on them. An invalid checksum indicates the request did not originate from Zerodha's servers.
+</Warning>

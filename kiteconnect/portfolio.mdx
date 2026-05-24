@@ -1,0 +1,262 @@
+---
+title: "Manage portfolio holdings and positions"
+description: "Retrieve your equity holdings and intraday or overnight positions, convert product types between CNC, MIS, and NRML, and access auction instruments."
+---
+
+KiteConnect gives you full read access to your portfolio: long-term holdings held in your DEMAT account, intraday and overnight positions, and instruments available for auction. You can also convert an open position from one margin product to another without squaring it off.
+
+## getHoldings
+
+Retrieve all equity holdings in your DEMAT account.
+
+```typescript
+const holdings = await kc.getHoldings();
+holdings.forEach((h) => {
+  console.log(h.tradingsymbol, h.quantity, h.pnl);
+});
+```
+
+Returns `Promise<PortfolioHolding[]>`.
+
+<ResponseField name="tradingsymbol" type="string">
+  Exchange trading symbol of the instrument (e.g., `RELIANCE`).
+</ResponseField>
+
+<ResponseField name="exchange" type="string">
+  Exchange where the instrument is listed (`NSE` or `BSE`).
+</ResponseField>
+
+<ResponseField name="instrument_token" type="number">
+  Numerical identifier used to subscribe to live market data via WebSocket.
+</ResponseField>
+
+<ResponseField name="isin" type="string">
+  Standard ISIN representing the stock across exchanges.
+</ResponseField>
+
+<ResponseField name="product" type="string">
+  Margin product applied to the holding (e.g., `CNC`).
+</ResponseField>
+
+<ResponseField name="quantity" type="number">
+  Net quantity held (T+1 quantity plus realised delivery).
+</ResponseField>
+
+<ResponseField name="t1_quantity" type="number">
+  Quantity on T+1 day. Stocks purchased today appear here until they are
+  delivered on T+2.
+</ResponseField>
+
+<ResponseField name="realised_quantity" type="number">
+  Quantity already delivered to your DEMAT account.
+</ResponseField>
+
+<ResponseField name="used_quantity" type="number">
+  Quantity sold from the net holding quantity.
+</ResponseField>
+
+<ResponseField name="authorised_quantity" type="number">
+  Quantity authorised at the depository for sale.
+</ResponseField>
+
+<ResponseField name="authorised_date" type="string">
+  Date from which you can sell the authorised holding stock.
+</ResponseField>
+
+<ResponseField name="opening_quantity" type="number">
+  Quantity carried forward overnight.
+</ResponseField>
+
+<ResponseField name="collateral_quantity" type="number">
+  Quantity pledged as collateral.
+</ResponseField>
+
+<ResponseField name="collateral_type" type="string">
+  Type of collateral pledge.
+</ResponseField>
+
+<ResponseField name="discrepancy" type="boolean">
+  `true` if there is a price discrepancy detected in the holding.
+</ResponseField>
+
+<ResponseField name="average_price" type="number">
+  Average price at which the net holding quantity was acquired.
+</ResponseField>
+
+<ResponseField name="last_price" type="number">
+  Last traded market price of the instrument.
+</ResponseField>
+
+<ResponseField name="close_price" type="number">
+  Previous trading day's closing price.
+</ResponseField>
+
+<ResponseField name="pnl" type="number">
+  Net profit and loss on the holding based on the current market price.
+</ResponseField>
+
+<ResponseField name="day_change" type="number">
+  Absolute price change from yesterday's close to the current last price.
+</ResponseField>
+
+<ResponseField name="day_change_percentage" type="number">
+  Percentage change from yesterday's close to the current last price.
+</ResponseField>
+
+---
+
+## getPositions
+
+Retrieve open intraday and overnight positions.
+
+```typescript
+const { net, day } = await kc.getPositions();
+
+console.log('Net positions:', net.length);
+net.forEach((p) => console.log(p.tradingsymbol, p.quantity, p.pnl));
+
+console.log('Day positions:', day.length);
+```
+
+Returns `Promise<{ net: Position[]; day: Position[] }>`. The `net` array contains the combined overnight-plus-intraday view; the `day` array contains only intraday positions.
+
+<ResponseField name="tradingsymbol" type="string">
+  Exchange trading symbol.
+</ResponseField>
+
+<ResponseField name="exchange" type="string">
+  Exchange where the instrument is listed.
+</ResponseField>
+
+<ResponseField name="instrument_token" type="number">
+  Numerical instrument identifier.
+</ResponseField>
+
+<ResponseField name="product" type="string">
+  Margin product applied to this position (`MIS`, `CNC`, `NRML`, etc.).
+</ResponseField>
+
+<ResponseField name="quantity" type="number">
+  Current net quantity held. Negative values indicate a short position.
+</ResponseField>
+
+<ResponseField name="overnight_quantity" type="number">
+  Quantity held before the trading day started (carried forward).
+</ResponseField>
+
+<ResponseField name="multiplier" type="number">
+  Lot-size multiplier used when calculating P&L for F&O instruments.
+</ResponseField>
+
+<ResponseField name="average_price" type="number">
+  Average price at which the net quantity was acquired.
+</ResponseField>
+
+<ResponseField name="last_price" type="number">
+  Last traded market price.
+</ResponseField>
+
+<ResponseField name="close_price" type="number">
+  Previous day's closing price.
+</ResponseField>
+
+<ResponseField name="pnl" type="number">
+  Net profit and loss on the position.
+</ResponseField>
+
+<ResponseField name="m2m" type="number">
+  Mark-to-market returns based on the last close and last traded price.
+</ResponseField>
+
+<ResponseField name="unrealised" type="number">
+  Unrealised intraday returns.
+</ResponseField>
+
+<ResponseField name="realised" type="number">
+  Realised intraday returns.
+</ResponseField>
+
+<ResponseField name="value" type="number">
+  Net monetary value of the position.
+</ResponseField>
+
+<ResponseField name="buy_quantity" type="number">
+  Total quantity bought and added to the position.
+</ResponseField>
+
+<ResponseField name="buy_price" type="number">
+  Average price of bought quantities.
+</ResponseField>
+
+<ResponseField name="sell_quantity" type="number">
+  Total quantity sold from the position.
+</ResponseField>
+
+<ResponseField name="sell_price" type="number">
+  Average price of sold quantities.
+</ResponseField>
+
+---
+
+## convertPosition
+
+Convert an open position from one margin product to another (for example, from `MIS` to `NRML` before the intraday auto-square-off cutoff).
+
+```typescript
+const success = await kc.convertPosition({
+  exchange: 'NSE',
+  tradingsymbol: 'INFY',
+  transaction_type: 'BUY',
+  position_type: 'day',
+  quantity: '1',
+  old_product: 'MIS',
+  new_product: 'CNC',
+});
+console.log('Converted:', success); // true
+```
+
+Returns `Promise<boolean>`.
+
+<ParamField body="exchange" type="string" required>
+  Exchange where the instrument is listed (`NSE`, `BSE`, `NFO`, `BFO`, `CDS`, `MCX`).
+</ParamField>
+
+<ParamField body="tradingsymbol" type="string" required>
+  Trading symbol of the instrument.
+</ParamField>
+
+<ParamField body="transaction_type" type="string" required>
+  `BUY` or `SELL` — the side of the original position.
+</ParamField>
+
+<ParamField body="position_type" type="string" required>
+  `day` for intraday positions or `overnight` for carry-forward positions.
+</ParamField>
+
+<ParamField body="quantity" type="string" required>
+  Quantity to convert. Passed as a string.
+</ParamField>
+
+<ParamField body="old_product" type="string" required>
+  The current product code of the position (`NRML`, `MIS`, or `CNC`).
+</ParamField>
+
+<ParamField body="new_product" type="string" required>
+  The target product code to convert to (`NRML`, `MIS`, or `CNC`).
+</ParamField>
+
+---
+
+## getAuctionInstruments
+
+Retrieve instruments available for the current auction session.
+
+```typescript
+const auctionInstruments = await kc.getAuctionInstruments();
+console.log(auctionInstruments);
+```
+
+<Note>
+  Auction instruments are only available during exchange-designated auction
+  windows. Outside those windows the list is empty.
+</Note>

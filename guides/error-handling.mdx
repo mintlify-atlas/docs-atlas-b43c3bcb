@@ -1,0 +1,141 @@
+---
+title: 'Handle errors and exceptions in kiteconnect-ts'
+description: 'Understand the error object structure, common error types, try/catch and Promise patterns, and how to handle token expiry automatically with a session hook.'
+---
+
+Every `KiteConnect` API method returns a `Promise` that can reject. When a request fails, the rejection value is a plain object — not a native `Error` instance — with a consistent shape that you can inspect to determine what went wrong and how to recover.
+
+## Error object structure
+
+A rejected promise carries an object with three fields:
+
+```typescript
+{
+  message: string;      // Human-readable description
+  error_type: string;   // Machine-readable error category
+  data: null | any;     // Additional data (usually null on errors)
+}
+```
+
+You can destructure or check `error_type` in your catch block to branch on specific failure modes.
+
+## Common error types
+
+<CardGroup cols={2}>
+  <Card title="TokenException" icon="key">
+    The access token has expired or is invalid. This is the most common error in production. Use `setSessionExpiryHook` to handle it automatically.
+  </Card>
+  <Card title="DataException" icon="file-x">
+    The API returned an unrecognised content type. This usually means the upstream service returned an unexpected response format.
+  </Card>
+  <Card title="NetworkException" icon="wifi-off">
+    Either no response was received from the server, or the HTTP response had a non-2xx status code without a structured error body.
+  </Card>
+  <Card title="GeneralException" icon="triangle-alert">
+    A catch-all for any other error that does not fit the categories above.
+  </Card>
+</CardGroup>
+
+## Handling errors in code
+
+You can use either `async/await` with `try/catch` or the Promise `.catch()` method. Both are equivalent.
+
+<CodeGroup>
+
+```typescript try/catch
+import { KiteConnect } from 'kiteconnect-ts';
+
+const kc = new KiteConnect({ api_key: 'YOUR_API_KEY' });
+
+try {
+  const { access_token } = await kc.generateSession(
+    'request_token',
+    'YOUR_API_SECRET'
+  );
+  console.log('Access token:', access_token);
+} catch (error) {
+  console.error('Error while generating session', error);
+  process.exit(1);
+}
+```
+
+```typescript Promise .catch()
+import { KiteConnect } from 'kiteconnect-ts';
+
+const kc = new KiteConnect({ api_key: 'YOUR_API_KEY' });
+
+kc.getMargins('equity')
+  .then((margins) => {
+    console.log('Equity margins', margins.equity);
+  })
+  .catch((error) => {
+    if (error.error_type === 'TokenException') {
+      // Redirect user to login
+    } else {
+      console.error('Unexpected error:', error.message);
+    }
+  });
+```
+
+</CodeGroup>
+
+## Automatic session expiry handling
+
+Rather than checking for `TokenException` manually in every call, register a single callback with `setSessionExpiryHook`. The client calls it automatically whenever a `TokenException` is received.
+
+```typescript
+import { KiteConnect } from 'kiteconnect-ts';
+
+const kc = new KiteConnect({ api_key: 'YOUR_API_KEY' });
+
+// Register the hook once after initialisation
+kc.setSessionExpiryHook(() => {
+  console.log('Session expired — redirecting to login');
+  // Clear stored tokens, redirect to login flow, etc.
+});
+
+// All subsequent API calls will trigger the hook automatically
+// on TokenException, without any extra try/catch needed
+const margins = await kc.getMargins('equity');
+```
+
+<Note>
+  The session expiry hook is called in addition to the promise rejection. You still need to handle the rejected promise in your call site — the hook is a side-effect, not a recovery mechanism.
+</Note>
+
+## KiteTicker error events
+
+The `KiteTicker` WebSocket client surfaces errors through events rather than rejected promises.
+
+```typescript
+import { KiteTicker } from 'kiteconnect-ts';
+
+const ticker = new KiteTicker({
+  api_key: 'YOUR_API_KEY',
+  access_token: 'YOUR_ACCESS_TOKEN',
+});
+
+ticker.on('error', (error: Error) => {
+  console.error('Ticker error:', error);
+});
+
+ticker.on('disconnect', (error: Error) => {
+  console.log('Ticker disconnected:', error.message);
+});
+
+ticker.on('reconnect', (reconnect_count: number, reconnect_interval: number) => {
+  console.log(
+    `Reconnecting: attempt ${reconnect_count}, next in ${reconnect_interval}s`
+  );
+});
+
+ticker.on('noreconnect', () => {
+  console.log('Max reconnection attempts reached');
+});
+
+ticker.connect();
+```
+
+<Warning>
+  The default `noreconnect` handler in kiteconnectjs calls `process.exit(1)`. kiteconnect-ts preserves this behaviour for compatibility. Override the `noreconnect` event with your own handler if you need to perform cleanup before the process exits.
+</Warning>
